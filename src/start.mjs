@@ -102,7 +102,7 @@ function confirmReset(all){
 function endCard(){
  screen("ending","rescue");
  let s=settings.story,time=Math.round(s.time),span=Math.floor(time/60)+"m "+time%60+"s";
- menus("Lantern Point  /  First light","Home.","<p>By dawn, the boat was close enough for Liv to read the name of their street on its hull.</p><p>"+span+"  ·  "+s.shots+" shots  ·  "+s.notes.length+" of 3 letters<br>"+(s.kills===0?"You crossed without taking a life.":s.kills+" drowned put to rest.")+"</p>",[["Main menu",()=>screen("title")]])
+ menus("Lantern Point  /  First light","Home.","<p>By dawn, the boat was close enough for Liv to read the name of their street on its hull.</p><p>"+span+"  ·  "+s.shots+(s.shots===1?" shot":" shots")+"  ·  "+s.notes.length+" of 3 letters<br>"+(s.kills===0?"You crossed without taking a life.":s.kills+" drowned put to rest.")+"</p>",[["Main menu",()=>screen("title")]])
 }
 function speak(id){
  const [a,b,text]=lines[id];playingLine={id,text,left:b-a+.28};
