@@ -1,0 +1,2 @@
+const esbuild=require("esbuild");
+esbuild.buildSync({entryPoints:["src/start.mjs"],bundle:true,minify:true,outfile:"mile.js",legalComments:"eof",target:["es2020"],nodePaths:(process.env.NODE_PATH||"").split(require("node:path").delimiter)});

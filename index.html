@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,height=device-height,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1313">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Two sisters. A flooded town. One last radio call. An original first-person survival adventure from Corentis. Headphones recommended.">
+<title>The Drowned Mile • Corentis</title>
+<link rel="icon" href="assets/mark.svg">
+<link rel="preload" as="image" href="assets/mara.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol viewBox="0 0 32 32" id="play"><path d="M4 16h23m-9-9 9 9-9 9"/></symbol>
+<symbol viewBox="0 0 32 32" id="headphones"><path d="M4 22v-6a12 12 0 0 1 24 0v6M4 17h6v10H7a3 3 0 0 1-3-3zm24 0h-6v10h3a3 3 0 0 0 3-3z"/></symbol>
+<symbol viewBox="0 0 32 32" id="book"><path d="M3 6q7-2 13 3 5-5 13-3v19q-7-2-13 2-6-4-13-2zM16 9v18"/></symbol>
+<symbol viewBox="0 0 32 32" id="volume"><path d="M5 12h6l7-7v22l-7-7H5zM22 11q5 5 0 10M25 7q9 9 0 18"/></symbol>
+<symbol viewBox="0 0 32 32" id="quiet"><path d="M4 12h6l7-7v22l-7-7H4zM22 12l7 8m-7 0 7-8"/></symbol>
+<symbol viewBox="0 0 32 32" id="full"><path d="M4 12V5h8m8 0h8v7m0 8v7h-8m-8 0H4v-7"/></symbol>
+<symbol viewBox="0 0 32 32" id="round"><path d="m12 26 1-17 3-6 3 6 1 17zm0-4h8m-7-11h6m-8 18h10"/></symbol>
+<symbol viewBox="0 0 32 32" id="bottle"><path d="M13 4h6m-5 1v5l-4 5v12q6 2 12 0V15l-4-5V5M10 18h12m-12 6h12"/></symbol>
+<symbol viewBox="0 0 32 32" id="crouch"><circle cx="20" cy="7" r="3"/><path d="m11 11 5-1 4 7 7 1m-11-7-6 8 10 1 2 7h5m-17-8-4 6h9m-9-8 4-6"/></symbol>
+<symbol viewBox="0 0 32 32" id="med"><path d="M12 4h8v8h8v8h-8v8h-8v-8H4v-8h8z"/></symbol>
+<symbol viewBox="0 0 32 32" id="aim"><circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="1"/><path d="M16 2v8m0 12v8M2 16h8m12 0h8"/></symbol>
+<symbol viewBox="0 0 32 32" id="knife"><path d="m3 28 8-8m-3-3 7 7m-5-5L28 3l-2 9-13 10"/></symbol>
+<symbol viewBox="0 0 32 32" id="suspend"><path stroke-width="5" d="M10 6v20M22 6v20"/></symbol>
+<symbol viewBox="0 0 32 32" id="tick"><path d="m4 16 8 8L28 7"/></symbol>
+</defs></svg>
+<canvas id="world"></canvas>
+<div id="still"></div>
+<div id="gun"><img id="weapon" src="assets/weapon.webp" alt=""></div>
+<div id="grain"></div><div id="vignette"></div><canvas id="fx"></canvas><div id="damage"></div>
+<main id="safe">
+ <section id="title">
+  <div id="titleBlock">
+   <div class="studio"><img src="assets/mark.svg" alt="">CORENTIS <span>STUDIO</span></div>
+   <h1><canvas id="word" width="1080" height="570" aria-label="The Drowned Mile"></canvas></h1>
+   <div id="launch">
+    <button class="primary" id="start" disabled><span>Loading</span><svg><use href="#play"/></svg></button>
+    <button id="guide"><svg><use href="#book"/></svg>Field guide</button>
+   </div>
+   <div id="loading"><i></i></div>
+  </div>
+  <div id="utilities"><button id="sound" aria-label="Toggle sound"><svg><use href="#volume"/></svg></button><button id="expand" aria-label="Fullscreen"><svg><use href="#full"/></svg></button></div>
+  <small id="phones"><svg><use href="#headphones"/></svg> Headphones recommended</small>
+  <button id="reset" hidden>New story</button>
+ </section>
+ <section id="cinema" hidden>
+  <div id="slate"><small></small><h2></h2><em></em></div>
+  <button id="skip">Skip <svg><use href="#play"/></svg></button>
+ </section>
+ <section id="hud" hidden>
+  <div id="status"><div id="photo"></div><div id="meters"><div id="health"><i></i></div><div id="ear"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><small>Quiet</small></div></div></div>
+  <div id="task"><span></span><div id="goal"></div></div>
+  <button id="pause" aria-label="Pause"><svg><use href="#suspend"/></svg></button>
+  <button id="ammo" aria-label="Reload"><svg><use href="#round"/></svg><b>6</b><span>/ 08</span></button>
+  <button id="heal" class="disc" aria-label="Use dressing"><svg><use href="#med"/></svg><b></b></button>
+  <button id="low" class="disc" aria-label="Crouch"><svg><use href="#crouch"/></svg></button>
+  <button id="throw" class="disc" aria-label="Throw bottle"><svg><use href="#bottle"/></svg><b></b></button>
+  <button id="attack" class="disc" aria-label="Fire or strike"><svg><use href="#aim"/></svg></button>
+  <div id="stick"><i></i></div><div id="toast" role="status"></div>
+  <button id="interact" class="primary" hidden></button>
+  <div id="tip"></div>
+ </section>
+ <div id="sub" hidden><small></small><span></span></div>
+ <section id="panel" hidden></section>
+</main>
+<aside><img src="assets/mark.svg" alt=""><div>THE DROWNED MILE</div><h2>Turn your phone sideways</h2><p>Unlock screen rotation to play in landscape.</p></aside>
+<script src="mile.js" defer></script>
+</body></html>
