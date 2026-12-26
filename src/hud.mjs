@@ -1,3 +1,4 @@
+import {prompts} from "./route.mjs";
 import {dist,bearing,wrap,clamp} from "./world.mjs";
 import {rng,TAU} from "./mesh.mjs";
 export const $=id=>document.getElementById(id);
@@ -72,7 +73,7 @@ export class Hud{
  play(w,v,dt,reduced,keyboard){
   const c=this.c,W=innerWidth,H=innerHeight,p=w.p,t=w.now,S=clamp(H/425,.84,1.85);
   c.clearRect(0,0,W,H);
-  if(w.level!==1&&!reduced)this.ambient(t,false,true);
+  if([0,1,9].includes(w.level)&&!reduced)this.ambient(t,false,true);
   this.msgTime-=dt;this.hit-=dt;this.cue-=dt;
   if(this.msgTime<=0)$("toast").textContent="";
   $("task").firstElementChild.textContent=w.label;
@@ -89,25 +90,42 @@ export class Hud{
   const aim=w.target(),melee=aim&&dist(p,aim)<2.05;
   icon("attack",melee?"knife":"aim");
   $("attack").style.borderColor=aim?"#ffbb78":"";
-  const gunWidth=.68*H;
+  $("scope").hidden=p.equipped!==2;
+  $("scope").classList.toggle("pressed",!!p.scoped);
+  $("swap").hidden=w.rack.length<2;
+  $("swap").textContent=w.gun.short+" ⇄";
+  $("weapon").hidden=!!p.equipped;
   const walk=reduced?0:Math.min(1,p.speed*.26);
-  const up=p.reload?Math.sin(p.reload/1.6*Math.PI):0;
+  const up=p.reload?Math.sin(p.reload/w.gun.reload*Math.PI):0;
   const x=Math.sin(p.walk)*walk*H*.017,y=H*(.012*Math.sin(t*2)+walk*Math.cos(p.walk*2)*.013+up*.34+(p.low?.041:0)+Math.max(0,this.cue)*.88);
   $("weapon").style.transform="translate("+x+"px,"+(y-v.kick*H*.092)+"px) rotate("+(-v.kick*11+up*19)+"deg)";
-  $("weapon").style.filter=w.level===2?"brightness(.57) saturate(.69)":"brightness(.86)";
+  $("weapon").style.filter=[2,4,8,9].includes(w.level)?"brightness(.57) saturate(.69)":"brightness(.86)";
   c.save();c.translate(W/2,H/2);c.scale(S,S);
+  if(p.scoped){
+   const R=H*.444/S;
+   const a=c.createRadialGradient(0,0,R*.69,0,0,R*1.01);
+   a.addColorStop(0,"#20352b04");a.addColorStop(.93,"#06141373");a.addColorStop(1,"#010805ea");
+   c.fillStyle=a;c.fillRect(-W,-H,W*2,H*2);c.strokeStyle="#160e0bf0";c.lineWidth=3;
+   c.beginPath();c.arc(0,0,R,0,TAU);c.stroke();
+   c.fillStyle="#120f0ceb";
+   for(let i=0;i<4;i++){
+    c.rotate(Math.PI/2);c.fillRect(6,-.72,R-7,1.44);c.fillRect(R*.54,-2,R*.46,4);
+    for(let j=1;j<6;j++)c.fillRect(j*R/11,-(j%2?3:5),1.32,j%2?6:10)
+   }
+  }
   c.shadowColor="#071615";c.shadowBlur=3;c.lineWidth=1.3;
   c.strokeStyle=aim?"#ffd07c":"#fffcefdf";
   for(let i=0;i<4;i++){
    c.rotate(Math.PI/2);
-   let n=aim?5:8;c.beginPath();c.moveTo(n,0);c.lineTo(n+5+p.flash*60,0);c.stroke();
+   let n=p.equipped===1?16:aim?5:8;c.beginPath();c.moveTo(n,0);c.lineTo(n+5+p.flash*60,0);c.stroke();
   }
   c.fillStyle=aim?"#ffd07c":"#fff";c.fillRect(-1,-1,2,2);
   if(this.hit>0){c.rotate(Math.PI/4);for(let i=0;i<4;i++){c.rotate(Math.PI/2);c.fillStyle="#f49068";c.fillRect(8,0,7,2)}}
-  if(p.reload>0){c.strokeStyle="#eadabe";c.beginPath();c.arc(0,0,19,-1.57,-1.57+TAU*(1-p.reload/1.6));c.stroke()}
+  if(p.reload>0){c.strokeStyle="#eadabe";c.beginPath();c.arc(0,0,19,-1.57,-1.57+TAU*(1-p.reload/w.gun.reload));c.stroke()}
   c.restore();
   if(p.flash>0){
-   let X=W*.55+gunWidth*.04+x,Y=H*.61+y-v.kick*H*.095;
+   let X=W*.5+H*[.146,.034,.03,.05,.167][p.equipped]+x,Y=H*[.61,.543,.537,.575,.613][p.equipped]+(p.equipped?0:y)-v.kick*H*.083;
+   if(p.scoped){X=W*.5;Y=H*.5}
    let g=c.createRadialGradient(X,Y,0,X,Y,H*.21);g.addColorStop(0,"#fffce7");g.addColorStop(.11,"#ffb252");g.addColorStop(1,"#ff832000");
    c.globalAlpha=p.flash*8;c.fillStyle=g;c.fillRect(0,0,W,H);c.globalAlpha=1
   }
@@ -134,14 +152,23 @@ export class Hud{
   }else if(w.siege)$("goal").textContent=Math.ceil(w.siege)+" S";
   c.restore();
   for(let e of w.foes){
-   if(e.hp<=0||!e.anger||dist(e,p)>15)continue;
+   if(e.hp<=0)continue;
+   if(e.cast>0||e.charge>0||e.recover>0){
+    let a=v.project(e.x,e.heavy?2.3:2.1,e.z);
+    if(a.front&&w.clear(p,e,0,1)){
+     c.save();c.textAlign="center";c.font="bold "+(12*S)+"px sans-serif";c.shadowColor="black";c.shadowBlur=4;
+     c.fillStyle=e.recover?"#a9ffed":e.kind==="brine"?"#b4fa5c":"#ff9e63";
+     c.fillText(e.recover?"STUNNED":e.heavy?"DODGE":e.kind==="brine"?"SPIT":"CALLING",a.x,clamp(a.y-4*S,H*.22,H*.65));c.restore()
+    }
+   }
+   if(!e.anger||dist(e,p)>15)continue;
    const delta=wrap(bearing(p,e)-p.yaw);
    if(Math.abs(delta)<.75&&w.clear(p,e))continue;
    c.save();c.translate(W*.5,H*.5);c.rotate(delta);c.beginPath();
    c.arc(0,0,H*.24,-1.71,-1.43);c.lineWidth=3*S;c.strokeStyle="#ff8558c4";c.stroke();c.restore()
   }
   $("interact").hidden=!w.near;
-  if(w.near)$("interact").textContent=(keyboard?"[E]  ":"")+({keys:"Take key",switch:"Start power",end:"Enter",fuel:"Take fuel",pump:"Prime pump",beacon:"Ignite lamp"})[w.task.type];
+  if(w.near)$("interact").textContent=(keyboard?"[E]  ":"")+(w.level===0&&w.task.type==='switch'?"Release lock":prompts[w.task.type]);
   let hint="";
   if(w.level===0&&!w.index){
    if(p.z<6)hint=keyboard?"WASD to move  ·  Drag to look":"Left thumb to move  ·  Right thumb to look";

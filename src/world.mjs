@@ -2,7 +2,8 @@
 export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const bearing=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 export const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
-export const chapters=[
+import {makeRoute,traits} from "./route.mjs";
+export const chapters=makeRoute([
  {name:"The High Street",place:"St. Oran  /  Old town",time:"16.08",width:12,length:86,photo:"mara",
   items:[[-7,26,"keys","Find the station key"],[3,60,"switch","Release the flood lock"],[0,84,"end","Enter the station"]],
   supplies:[[2,9,"ammo"],[-9,17,"bottle"],[5,32,"health"],[-6,47,"ammo"],[8,65,"bottle"],[-6,74,"health"]],
@@ -36,8 +37,15 @@ export const chapters=[
    ["bar",-3,47,7,1],["box",6,49,2.6,7],["box",-3,59,2.6,6],["crate",2,63,2,2],
    ["box",6,70,5.5,2.6],["crate",-5,70,2,2],["box",-1,78,2.6,6],["bar",6,78,4,1],
    ["crate",5,88,2,2],["crate",-5,87,2,2],["bar",-8,96,3,1],["bar",8,96,3,1]]}
+]);
+export const arsenal=[
+ {name:"Revolver",short:"Revolver",key:0,at:0,cap:6,stock:8,gap:.32,reload:1.6,tip:"Six shots"},
+ {name:"Double barrel",short:"Shotgun",key:1,at:2,cap:2,stock:10,gap:.48,reload:1.74,tip:"Hits a group up close"},
+ {name:"Lookout rifle",short:"Rifle",key:2,at:4,cap:5,stock:12,gap:.86,reload:1.92,tip:"Long range · 2.5× scope"},
+ {name:"Crossbow",short:"Crossbow",key:3,at:6,cap:1,stock:9,gap:.7,reload:1.41,tip:"A quiet bolt keeps the others away"},
+ {name:"Flare pistol",short:"Flare",key:4,at:8,cap:1,stock:5,gap:.68,reload:1.85,tip:"Bursts on impact and stuns a group"}
 ];
-const heights={car:1.36,truck:2.7,bar:1.1,booth:3.3,crate:1.5,train:3.85,bench:1,box:2.7};
+const heights={stall:1.34,ice:1.2,pillar:7,altar:1.4,bed:1.5,pine:3,cabin:4,fountain:1.42,rock:2.7,car:1.36,truck:2.7,bar:1.1,booth:3.3,crate:1.5,train:3.85,bench:1,box:2.7};
 function nodes(c){
  return c.blocks.map(([type,x,z,w,d])=>({type,x,z,w,d,h:heights[type],l:x-w/2,r:x+w/2,b:z-d/2,t:z+d/2}));
 }
@@ -56,20 +64,27 @@ export class World{
   this.items=this.c.items.map(([x,z,type,label])=>({x,z,type,label}));
   const start=index?this.items[index-1]:{x:0,z:2};
   this.p={x:start.x,z:start.z,yaw:0,pitch:-.022,height:1.58,low:false,walk:0,speed:0,hurt:0,flash:0,stun:0,cool:0,reload:0,guard:2,sway:0,...bag};
+  this.rack=arsenal.filter(k=>stage>=k.at).map(k=>({...k,rounds:k.cap,reserve:k.stock,...(bag.kit?.[k.key]||{})}));
+  const fresh=this.rack.at(-1);
+  if(!bag.kit){this.rack[0].rounds=bag.rounds;this.rack[0].reserve=bag.reserve}
+  this.unlock=stage>0&&stage===fresh.at&&!bag.kit?.[fresh.key];
+  const active=this.unlock?fresh:this.rack[bag.equipped]||this.rack[0];
+  Object.assign(this.p,{rounds:active.rounds,reserve:active.reserve,equipped:active.key});
+  this.spark=null;
   this.supplies=this.c.supplies.map(([x,z,type],i)=>({x,z,type,id:i,taken:!!save.taken?.includes(i)}));
   let [x,z,title,body]=this.c.letter;
   this.supplies.push({x,z,type:"note",title,body,id:99,taken:save.notes.includes(stage)});
   this.now=0;this.threat=0;this.siege=0;this.danger=0;this.nextStep=0;this.bottle=null;this.noise=0;this.nextCall=0;
   this.foes=[];this.ended=false;this.tips=new Set();
-  this.graph=[];
+  this.graph=[];this.spit=[];this.specialTime=0;this.signal=0;this.identify=0;this.warden=false;this.siren=0;
   for(const q of this.blocks)for(const a of [q.l-.53,q.r+.53])for(const b of [q.b-.53,q.t+.53])if(this.free(a,b,.39))this.graph.push({x:a,z:b,links:[]});
   for(const a of this.graph)for(const b of this.graph)if(a!==b&&this.clear(a,b,.39))a.links.push([b,dist(a,b)]);
   this.c.enemies.forEach(([x,z,u,v],i)=>{if(!save.dead?.includes(i))this.add(x,z,u,v,i)});
-  if(index===3&&stage===2)this.beginSiege();
+  if(index===3&&stage===9)this.beginSiege();
  }
- add(x,z,u,v,id){
-  const heavy=this.level>0&&(id===4||id===7);
-  this.foes.push({x,z,id,home:[{x,z},{x:u,z:v}],dest:1,pace:0,hp:heavy?3:2,heavy,face:Math.PI,hit:0,anger:0,freeze:0,wind:0,step:id,down:0,chant:id*.3,alarm:0,route:0,focus:null})
+ add(x,z,u,v,id,kind=this.c.enemies[id]?.[4]||"listener"){
+  const heavy=kind==="diver",type=traits[kind];
+  this.foes.push({x,z,id,home:[{x,z},{x:u,z:v}],dest:1,pace:0,hp:type.hp,kind,type,heavy,skill:0,recover:0,charge:0,cast:0,form:"",seen:false,face:Math.PI,hit:0,anger:0,freeze:0,wind:0,step:id,down:0,chant:id*.3,alarm:0,route:0,focus:null})
  }
  clear(a,b,r=0,height=0){return !this.blocks.some(q=>q.h>=height&&intersects(a,b,q,r))}
  free(x,z,r=.4){return Math.abs(x)<this.c.width-r&&z>r&&z<this.c.length-r&&!this.blocks.some(q=>inside(x,z,q,r))}
@@ -98,8 +113,24 @@ export class World{
  get task(){return this.items[this.index]}
  get label(){return this.siege>0?"Survive until the lamp catches":this.task?.label||"Safe"}
  get near(){return this.task&&dist(this.task,this.p)<2.55&&!this.siege&&this.clear(this.p,this.task)}
+ get gun(){return this.rack[this.p.equipped]}
+ stow(){Object.assign(this.gun,{rounds:this.p.rounds,reserve:this.p.reserve})}
+ equip(slot){
+  let p=this.p;if(this.ended||this.rack.length<2)return;
+  let use=slot??(p.equipped+1)%this.rack.length;
+  if(!this.rack[use]||use===p.equipped)return;
+  this.stow();p.scoped=false;const g=this.rack[use];p.equipped=use;p.rounds=g.rounds;p.reserve=g.reserve;p.cool=Math.max(.17,p.cool);p.reload=0;
+  this.emit('switchgun');this.emit('msg',g.name+" · "+g.tip);
+  if(p.rounds===0&&p.reserve)this.reload()
+ }
+ restock(){
+  this.stow();
+  for(let k of this.rack)k.reserve=Math.min(54,k.reserve+[6,3,4,2,1][k.key]);
+  this.p.reserve=this.gun.reserve
+ }
  serialize(){
-  return {...this.stats,index:this.index,bag:{hp:Math.max(65,this.p.hp),rounds:this.p.rounds,reserve:this.p.reserve,meds:this.p.meds,glass:this.p.glass},
+  this.stow();
+  return {...this.stats,index:this.index,bag:{equipped:this.p.equipped,kit:this.rack.map(({rounds,reserve})=>({rounds,reserve})),hp:Math.max(65,this.p.hp),rounds:this.p.rounds,reserve:this.p.reserve,meds:this.p.meds,glass:this.p.glass},
    taken:this.supplies.filter(a=>a.taken).map(a=>a.id),
    dead:this.c.enemies.map((_,i)=>i).filter(i=>!this.foes.some(e=>e.id===i&&e.hp>0))};
  }
@@ -107,7 +138,7 @@ export class World{
   this.p.yaw=Math.PI;this.p.pitch=-.015;
   this.siege=this.assist?12:21;
   this.waves=[1,5,10,15].filter(t=>t<this.siege-2);
-  this.held=0;this.p.reserve=Math.max(8,this.p.reserve);
+  this.held=0;this.restock();this.restock();
  }
  use(){
   if(!this.near||this.ended)return;
@@ -119,11 +150,18 @@ export class World{
    const bag=this.serialize().bag;
    bag.hp=100;bag.glass=Math.max(bag.glass,2);bag.meds=Math.max(bag.meds,1);
    bag.reserve=Math.max(9,bag.rounds+bag.reserve-2);bag.rounds=6;
+   for(let k of this.rack){let a=bag.kit[k.key];a.reserve=Math.max(a.reserve+a.rounds-k.cap,[9,6,6,5,3][k.key]);a.rounds=k.cap}
    this.emit("next",{...this.stats,stage:this.level+1,index:0,dead:[],taken:[],bag});return;
   }
   if(item.type==="beacon"){this.beginSiege();this.emit("voice","l5")}
   if(item.type==="fuel")this.emit("voice","m5");
-  if(item.type==="switch"||item.type==="pump")this.hear(item,13,4);
+  if(["switch","pump","winch","valve","cool","crane","flarelit"].includes(item.type)){
+   this.hear(item,item.type==="flarelit"?35:14,5);this.signal=2.3;
+   this.emit(item.type==="flarelit"?"thunder":item.type==="winch"?"diver":"steam",item)
+  }
+  if(item.type==="rope"){this.emit("bell",item);this.hear(item,17,4,true)}
+  if(item.type==="candle"){this.emit("bell",item);this.signal=3.5;for(let e of this.foes)if(dist(e,item)<12)e.freeze=3.5}
+  if(item.type==="seed"){this.emit("take","Rose cutting · +1 dressing");this.p.meds++}
   this.emit("save",this.serialize());
  }
  heal(){
@@ -132,8 +170,8 @@ export class World{
   p.meds--;p.hp=Math.min(100,p.hp+55);this.emit("take","Dressing applied")
  }
  reload(){
-  const p=this.p;if(p.reload||p.rounds===6||!p.reserve)return;
-  p.reload=1.6;this.emit("reload");
+  const p=this.p;if(p.reload||p.rounds===this.gun.cap||!p.reserve)return;
+  p.reload=this.gun.reload;this.emit("reload");
  }
  hear(a,r,seconds,lure=false){
   for(let e of this.foes)if(e.hp>0&&dist(a,e)<r){
@@ -158,9 +196,9 @@ export class World{
  target(){
   const p=this.p;let best=null,score=1e9;
   for(let e of this.foes)if(e.hp>0){
-   const d=dist(p,e),h=Math.abs(wrap(bearing(p,e)-p.yaw)),v=Math.abs(p.pitch-Math.atan2(1.32-p.height,d));
-   if(d>35||h>.14+(this.assist?.19:0)+.62/(d+.2)||v>.22+1.2/(d+.15)||!this.clear(p,e,0,Math.min(p.height,1.29)))continue;
-   const cost=h*10+d*.12+v;
+   const d=dist(p,e),h=Math.abs(wrap(bearing(p,e)-p.yaw)),v=Math.abs(p.pitch-Math.atan2((e.kind==="skitter"?.76:e.heavy?1.59:1.32)-p.height,d));
+   if(d>(this.gun.key===1?14:this.gun.key===2?56:35)||h>(this.gun.key===1?.27:p.scoped?.045:.14)+(this.assist?(p.scoped?.046:.19):0)+.62/(d+.2)||v>(p.scoped?.073:.23)+1.34/(d+.15)||!this.clear(p,e,0,Math.min(p.height,1.29)))continue;
+   const cost=h*10+d*(p.scoped?.013:.12)+v;
    if(cost<score){best=e;score=cost}
   }
   return best;
@@ -172,43 +210,103 @@ export class World{
    if(p.reserve){this.reload();return}
    this.emit("empty");this.emit("msg","Empty · strike at close range");return;
   }
-  if(!melee){p.rounds--;this.stats.shots++;p.flash=.12;this.hear(p,26,5);this.noise=1}
-  p.cool=melee?.66:.32;
-  this.emit(melee?"strike":"fire",target);
-  if(target){
-   const d=dist(p,target);
-   const perfect=Math.abs(p.pitch-Math.atan2(1.63-p.height,d))<.044&&Math.abs(wrap(bearing(p,target)-p.yaw))*d<.34;
-   target.hp-=(perfect&&!melee||melee&&!target.anger&&p.low)?2:1;
-   target.hit=.32;target.freeze=.5;target.wind=0;target.anger=6;target.focus={x:p.x,z:p.z};target.route=0;
-   if(target.hp<=0){this.stats.kills++;this.emit("fallen",target)}
-   else this.emit("wound",target);
+  if(!melee){p.rounds--;this.stats.shots++;p.flash=this.gun.key===3?0:.12;this.hear(p,[26,32,35,1.3,24][this.gun.key],5);this.noise=this.gun.key===3?.08:1}
+  p.cool=melee?.66:this.gun.gap;
+  this.emit(melee?"strike":"fire",this.gun.key);
+  const gun=melee?-1:this.gun.key;
+  let blast=target;
+  if(gun===4){
+   if(!blast){
+    blast={x:p.x,z:p.z};
+    for(let n=0;n<50;n++){
+     let x=blast.x+Math.sin(p.yaw)*.34,z=blast.z+Math.cos(p.yaw)*.34;
+     if(!this.free(x,z,.12))break;
+     blast={x,z}
+    }
+   }
+   this.spark={x:blast.x,z:blast.z,time:1.3};this.hear(blast,22,3,true)
+  }
+  for(const foe of this.foes)if(foe.hp>0){
+   const d=dist(p,foe),angle=Math.abs(wrap(bearing(p,foe)-p.yaw));
+   const pellet=gun===1&&d<10&&angle<.32&&Math.abs(p.pitch)<.59&&this.clear(p,foe,0,1);
+   const flare=gun===4&&dist(blast,foe)<5.4&&this.clear(blast,foe);
+   if(foe!==target&&!pellet&&!flare)continue;
+   const perfect=Math.abs(p.pitch-Math.atan2((foe.kind==='skitter'?.76:foe.heavy?1.8:1.63)-p.height,d))<.044&&angle*d<.34;
+   const power=gun===1?(d<7?3:d<11?2:1):gun===2?(perfect?5:3):gun===3?2:gun===4?2:(perfect&&!melee||melee&&!foe.anger&&p.low||foe.recover>0)?2:1;
+   foe.hp-=power;foe.cast=0;foe.charge=0;foe.skill=1.7;
+   foe.hit=.32;foe.freeze=gun===4?2.6:.5;foe.wind=0;foe.anger=6;foe.focus={x:p.x,z:p.z};foe.route=0;
+   if(foe.hp<=0){this.stats.kills++;this.emit("fallen",foe)}
+   else this.emit("wound",foe)
   }
   if(!p.rounds&&p.reserve&&!melee)this.reload();
+ }
+ damage(amount,from){
+  const p=this.p;if(p.guard>0||this.ended)return;
+  p.hp=Math.max(0,p.hp-Math.round(this.assist?amount*.46:amount));
+  p.guard=this.assist?1.76:1.35;p.hurt=.55;this.emit("hurt",from);
+  if(!p.hp){this.ended=true;this.emit("dead")}
+ }
+ special(e,dt,d){
+  const p=this.p;
+  if(e.charge>0){
+   const ox=e.x,oz=e.z;e.charge-=dt;
+   this.move(e,Math.sin(e.face)*dt*8.2,Math.cos(e.face)*dt*8.2);
+   if(d<1.6&&this.clear(e,p)){this.damage(38,e);e.charge=0}
+   if(Math.hypot(e.x-ox,e.z-oz)<dt*5||e.charge<=0){e.charge=0;e.freeze=e.recover=1.93;this.emit("diver",e)}
+   e.step+=dt*12;return true
+  }
+  if(e.cast>0){
+   e.cast=Math.max(0,e.cast-dt);
+   if(!e.cast){
+    if(e.kind==='cantor'){
+     this.emit("cantor",e);this.hear(e.focus||e,26,5);this.siren=1.6
+    }else if(e.kind==='brine'){
+     this.emit("brine",e);this.spit.push({x:e.x,z:e.z,y:1.35,angle:e.face,t:2.3});
+    }else if(e.heavy){e.charge=1.03;this.emit("diver",e)}
+    e.skill=e.kind==='cantor'?8:4.9
+   }
+   return true
+  }
+  if(e.anger&&!e.skill&&d<15&&this.clear(p,e,0,1)&&!e.lure){
+   if(e.kind==='cantor')e.cast=1.26;
+   if(e.kind==='brine'&&d>3.1)e.cast=.92;
+   if(e.heavy&&d>3.3&&d<10)e.cast=1.17;
+   if(e.cast){
+    e.face=bearing(e,p);this.emit("warn",e);
+    if(!this.specialTime){this.emit("msg",e.heavy?"Sidestep the charge":e.kind==='cantor'?"Silence the Cantor":"Dodge the green spit");this.specialTime=3.5}
+    return true
+   }
+  }
+  return false
  }
  enemy(e,dt){
   if(e.hp<=0){e.down=Math.min(1,e.down+dt*1.75);return}
   const p=this.p,d=dist(e,p);
-  for(let k of ["freeze","hit","anger","route","lure","chant","alarm"])e[k]=Math.max(0,(e[k]||0)-dt);
-  const heard=d<(p.speed>.3?(p.low?1.7:p.speed>4?12:7.7):1.15)*(this.assist?.72:1);
+  for(let k of ["freeze","hit","anger","route","lure","chant","alarm","skill","recover"])e[k]=Math.max(0,(e[k]||0)-dt);
+  const heard=d<(p.speed>.3?(p.low?1.7:p.speed>4?12:7.7):1.15)*e.type.hearing*(this.assist?.72:1);
   if((heard&&(!e.lure||d<1.65))||this.siege>0||d<1.21){
    if(!e.anger)e.alarm=.75;
    e.anger=3.6;e.focus={x:p.x,z:p.z}
   }
+  if(!e.seen&&d<14&&this.clear(e,p,0,1.2)&&Math.abs(wrap(bearing(p,e)-p.yaw))<.85){
+   e.seen=true;
+   if(!this.tips.has(e.kind)&&!this.identify){this.tips.add(e.kind);this.identify=4;this.emit('msg',e.type.name+" · "+e.type.tip)}
+  }
   if(e.anger)this.threat=Math.max(this.threat,clamp((23-d)/16,0,1));
-  if(d<13&&e.chant<=0&&this.nextCall<=0){e.chant=6;this.nextCall=2.4;this.emit(e.anger?"snarl":"groan",e)}
+  if(d<13&&e.chant<=0&&this.nextCall<=0){e.chant=6;this.nextCall=2.4;this.emit(e.kind==="listener"||e.kind==="cantor"?e.anger?"snarl":"groan":e.kind,e)}
   if(e.freeze)return;
+  if(!e.wind&&this.special(e,dt,d))return;
   if(e.wind>0){
    e.wind=Math.max(0,e.wind-dt);
    if(e.wind<=0){
     if(d<2.35&&p.guard<=0&&this.clear(p,e)){
-     p.hp=Math.max(0,p.hp-(this.assist?14:e.heavy?40:29));p.guard=1.35;p.hurt=.55;this.emit("hurt",e);
-     if(!p.hp){this.ended=true;this.emit("dead");return}
+     this.damage(e.heavy?39:e.kind==='skitter'?19:28,e);
     }
     e.freeze=.85;
    }
    return;
   }
-  if(e.anger&&d<1.62&&this.clear(p,e)){e.wind=.54;e.face=bearing(e,p);this.emit("snarl",e);return}
+  if(e.anger&&d<1.62&&this.clear(p,e)){e.wind=e.kind==="skitter"?.36:.54;e.face=bearing(e,p);this.emit("snarl",e);return}
   const goal=e.anger?e.focus:e.home[e.dest];
   if(!goal)return;
   if(dist(e,goal)<.6){
@@ -219,7 +317,7 @@ export class World{
   if(!e.way||e.route<=0||dist(e,e.way)<.22){e.route=.38;e.way=this.path(e,goal)}
   const a=bearing(e,e.way);
   e.face+=wrap(a-e.face)*Math.min(1,dt*6);
-  const pace=e.anger?(this.assist?2:2.92)+(e.heavy?.4:0):.59;
+  const pace=e.anger?e.type.pace*(this.assist?.72:1):e.kind==='skitter'?1.13:.59;
   this.move(e,Math.sin(a)*pace*dt,Math.cos(a)*pace*dt);
   for(let b of this.foes)if(b!==e&&b.hp>0&&dist(e,b)<.79){
    const away=bearing(b,e);this.move(e,Math.sin(away)*dt,Math.cos(away)*dt)
@@ -228,13 +326,25 @@ export class World{
  }
  update(dt,input){
   if(this.ended)return;
-  let p=this.p;this.now+=dt;this.stats.time+=dt;this.nextCall-=dt;this.threat=0;
+  let p=this.p;this.now+=dt;if(this.spark&&(this.spark.time-=dt)<=0)this.spark=null;
+  for(let k of ["siren","signal","specialTime","identify"])this[k]=Math.max(0,this[k]-dt);
+  for(let i=this.spit.length-1;i>=0;i--){
+   const a=this.spit[i];a.t-=dt;
+   a.x+=Math.sin(a.angle)*dt*7.4;a.z+=Math.cos(a.angle)*dt*7.4;
+   a.y=1.1+.18*Math.cos(a.t*3);
+   if(!this.free(a.x,a.z,.08)||a.t<=0||dist(a,p)<.74){
+    if(dist(a,p)<.74&&this.clear(a,p))this.damage(24,a);
+    this.spit.splice(i,1)
+   }
+  }
+  if(this.ended)return;this.stats.time+=dt;this.nextCall-=dt;this.threat=0;
   for(let k of ["flash","guard","hurt","cool"])p[k]=Math.max(0,p[k]-dt);
   if(p.reload>0){
    p.reload=Math.max(0,p.reload-dt);
-   if(!p.reload){let n=Math.min(6-p.rounds,p.reserve);p.rounds+=n;p.reserve-=n}
+   if(!p.reload){let n=Math.min(this.gun.cap-p.rounds,p.reserve);p.rounds+=n;p.reserve-=n}
   }
   let {x=0,z=0,turn=0,tilt=0}=input;
+  if(p.scoped){turn*=.4;tilt*=.4}
   p.yaw=wrap(p.yaw+turn*dt);p.pitch=clamp(p.pitch+tilt*dt,-1.12,1.16);
   const v=p.low?1.93:input.sprint?5.2:3.72,m=Math.hypot(x,z);
   const dx=(x*Math.cos(p.yaw)+z*Math.sin(p.yaw))*v/Math.max(m,1);
@@ -252,7 +362,8 @@ export class World{
    this.held+=dt;this.siege=Math.max(0,this.siege-dt);
    if(this.waves.length&&this.held>this.waves[0]){
     this.waves.shift();let side=this.waves.length%2?1:-1;
-    this.add(4*side,81,0,89,10+this.foes.length);
+    const kind=["diver","cantor","skitter","listener"][this.waves.length];
+    this.add(4*side,81,0,89,10+this.foes.length,kind);
    }
    if(!this.siege){this.p.yaw=bearing(this.p,this.task);this.p.pitch=0;this.p.guard=3;this.emit("msg","The beacon is burning · go inside");this.emit("lit")}
   }
@@ -260,7 +371,7 @@ export class World{
   this.danger+=(this.threat-this.danger)*Math.min(1,dt*(this.threat>this.danger?4:.6));
   for(let a of this.supplies)if(!a.taken&&dist(p,a)<1.85&&this.clear(p,a)){
    a.taken=true;
-   if(a.type==="ammo"){p.reserve+=6;this.emit("take","+6 rounds");if(!p.rounds)this.reload()}
+   if(a.type==="ammo"){this.restock();this.emit("take",this.rack.length>1?"Ammunition · all weapons":"+6 rounds");if(!p.rounds)this.reload()}
    if(a.type==="bottle"){p.glass+=2;this.emit("take","+2 glass bottles")}
    if(a.type==="health"){p.meds++;this.emit("take","+1 dressing")}
    if(a.type==="note"){this.stats.notes.push(this.level);this.emit("note",a)}

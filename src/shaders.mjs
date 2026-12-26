@@ -1,6 +1,6 @@
 // Surface colour is graded in display space, shared by the water and scene passes.
 export const common=`
-uniform float uTime, chapter, flash, storm, beacon;
+uniform float uTime, chapter, zone, flash, storm, beacon;
 uniform vec3 haze, grade, eye;
 uniform vec2 size;
 uniform sampler2D ground, shadeMap, clouds;
@@ -32,7 +32,7 @@ varying vec3 colour,pos;
 varying vec2 st;
 varying float mat;
 uniform vec4 actor;
-uniform float strike;
+uniform float strike, animal;
 void main(){
  vec3 p=position;
  #ifdef PERFORMER
@@ -41,8 +41,9 @@ void main(){
  if(abs(id)>.1){
   bool leg=abs(id)<1.5;
   vec2 pivot=leg?vec2(.94,0.):vec2(1.4,.12);
+  if(animal>.5)pivot=leg?vec2(.49,-.46):vec2(.57,.29);
   float a=(leg?-.48:.53)*sign(id)*motion;
-  if(!leg)a-=.35*actor.y+strike*(1.08+.28*sign(id));
+  if(!leg&&animal<.5)a-=.35*actor.y+strike*(1.08+.28*sign(id));
   p.yz=pivot+mat2(cos(a),sin(a),-sin(a),cos(a))*(p.yz-pivot);
  }else{
   if(info.x>13.5){
@@ -68,7 +69,7 @@ export const buildingFrag=`
 varying vec3 colour,pos;
 varying vec2 st;
 varying float mat;
-uniform sampler2D atlas,brick,trees,fern,signage,objects,storefront,wrack,saloon;
+uniform sampler2D atlas,brick,trees,fern,signage,objects,storefront,wrack,saloon,tideborn,places;
 uniform vec4 actor;
 vec3 tex(vec2 offset,vec2 uv){
  return texture2D(atlas,(offset+.018+.964*fract(uv))*.5).rgb;
@@ -82,6 +83,16 @@ void main(){
  c*=.61+.42*smoothstep(.01,1.1,pos.y);
  #else
  if(mat<.5){}
+ else if(mat>19.5){
+   vec3 tile=texture2D(places,st).rgb;
+   c*=tile*(mat>20.5?1.86:1.34);
+   if(mat>20.5)c+=tile*tile*.44;
+  }
+ else if(mat>15.5){
+  float slot=floor(mat+.1)-16.;
+  vec3 texel=texture2D(tideborn,(vec2(mod(slot,2.),1.-floor(slot*.5))+st)*.5).rgb;
+  c=texel*1.53+texel*texel*.38;
+ }
  else if(mat>14.5)c*=texture2D(saloon,st).rgb*1.31;
  else if(mat>13.5)c*=texture2D(wrack,st).rgb*1.49;
  else if(mat>12.5)c=texture2D(storefront,st).rgb*1.13;
@@ -113,6 +124,11 @@ void main(){
  c=c*1.14+vec3(.15,.2,.205)*edge*edge*(.3+.7*abs(N.y));
  c+=vec3(.44,.115,.06)*actor.z;
  #endif
+ if(zone==4.||zone==7.){float e=length(eye-pos);
+    c+=vec3(.62,.55,.47)*max(0.,1.-e*.094)*(.15+c);
+    c+=vec3(.33,.037,.008)*pow(.5+.5*cos(pos.z*.67+uTime*.44),6.);
+ }
+ if(zone==2.||zone==8.)c+=vec3(.25,.096,.02)*max(0.,1.-abs(pos.y-1.)*.33)*smoothstep(.57,1.,sin(pos.z*1.3));
  c+=vec3(1.,.59,.28)*flash*max(0.,1.-d*.16)*.81;
  if(chapter==2.)c+=beacon*vec3(.7,.38,.13)*max(0.,1.-length(pos.xz-vec2(0.,96.))*.094);
  gl_FragColor=vec4(air(c,pos),1.);
@@ -144,10 +160,11 @@ void main(){
  vec3 mud=texture2D(ground,xz/17.3+.25).rgb;
  float wet=1.-smoothstep(.178,.39,mud.r*.6+rock.g*.4);
  float sea=step(edge,abs(pos.x));
- if(chapter!=2.)sea=0.;
+ if(chapter!=2.&&zone!=8.&&zone!=1.)sea=0.;
  float amount=mix(chapter==1.?.16:.41,chapter==1.?.68:.95,wet);
  float t=uTime;
  vec2 ripple=wave(xz*1.3,t*1.11)+wave(xz*2.1,t*.84);
+ if(zone==2.||zone==4.||zone==3.||zone==6.||zone==7.)ripple*=0.;
  vec2 q=xz*vec2(.6,1.26);
  vec2 warp=texture2D(ground,q*.08+vec2(.024*t,.035*t)).rg-.18;
  float chop=sin(q.y*2.4+t+warp.x*7.)+sin(q.y*4.-t*1.8+q.x*1.7);
@@ -163,6 +180,12 @@ void main(){
  float fresnel=1.-clamp(eye.y/max(d,.5),0.,1.);
  c=air(c,pos);
  c=mix(c,reflection*vec3(.89,.96,.96),amount*(.48+.51*fresnel));
+ if(zone==6.){
+  float snow=smoothstep(.15,.295,.32*rock.r+.68*mud.g+.065*sin(.66*pos.x));
+  c=mix(c,air(vec3(.58,.66,.76)*(.68+.47*rock.r+.24*mud.g),pos),.18+.8*snow);
+ }
+ if(zone==2.)c+=vec3(.02,.015,.09)+vec3(.26,.05,.015)*smoothstep(.8,1.,sin(pos.x*.92+pos.z*.76))*max(0.,1.-d*.085);
+ if(zone==7.||zone==4.)c+=vec3(.28,.039,.014)*pow(.5+.5*cos(pos.z*.67+uTime*.44),5.);
  c*=mix(.39,1.,shadow);
  c+=length(ripple)*.27+sea*vec3(.02,.05,.06);
  c+=flash*vec3(1.,.63,.24)*max(0.,1.-d/4.)*.35;
@@ -186,6 +209,18 @@ void main(){
  vec3 cloud=texture2D(clouds,uv).rgb;
  vec3 a=(chapter==2.?vec3(.39,.54,.64):chapter==1.?vec3(1.25,1.18,1.03):vec3(.89,1.,1.05));
  vec3 c=mix(haze,cloud*a,smoothstep(.0,.28,y)*.93);
+ if(zone==1.||zone==5.||zone==8.||zone==7.||zone==6.){
+  c=mix(haze*1.12,cloud*grade,smoothstep(0.,.67,y));
+  if(zone==8.){
+   vec3 lunar=normalize(vec3(-.45,.32,-.9));
+   float r=length(n-lunar);
+   vec3 veil=texture2D(clouds,(n.xy-lunar.xy)*3.+.55).rgb;
+   float disk=1.-smoothstep(.057,.061,r);
+   float bloom=.26*exp(-r*8.)+.23*exp(-r*19.);
+   c+=vec3(.97,.85,.69)*(bloom+disk*(.38+veil.r*.4+.15*(n.y-lunar.y)/.06))*(1.-.42*cloud.r);
+  }
+  if(zone==7.)c+=vec3(.71,.16,.015)*pow(max(0.,1.-y),7.);
+ }
  c+=vec3(.73,.86,1.)*storm*(.36+cloud.b);
  gl_FragColor=vec4(c,1.);
 }

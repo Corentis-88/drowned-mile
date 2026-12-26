@@ -29,13 +29,13 @@
 <symbol viewBox="0 0 32 32" id="tick"><path d="m4 16 8 8L28 7"/></symbol>
 </defs></svg>
 <canvas id="world"></canvas>
-<div id="still"></div>
+<div id="still"><video id="face" hidden muted playsinline preload="none"></video></div>
 <div id="gun"><img id="weapon" src="assets/weapon.webp" alt=""></div>
 <div id="grain"></div><div id="vignette"></div><canvas id="fx"></canvas><div id="damage"></div>
 <main id="safe">
  <section id="title">
   <div id="titleBlock">
-   <div class="studio"><img src="assets/mark.svg" alt="">CORENTIS <span>STUDIO</span></div>
+   <div class="studio"><img src="assets/mark.svg" alt="">CORENTIS <span>STUDIO 4.3</span></div>
    <h1><canvas id="word" width="1080" height="570" aria-label="The Drowned Mile"></canvas></h1>
    <div id="launch">
     <button class="primary" id="start" disabled><span>Loading</span><svg><use href="#play"/></svg></button>
@@ -45,7 +45,7 @@
   </div>
   <div id="utilities"><button id="sound" aria-label="Toggle sound"><svg><use href="#volume"/></svg></button><button id="expand" aria-label="Fullscreen"><svg><use href="#full"/></svg></button></div>
   <small id="phones"><svg><use href="#headphones"/></svg> Headphones recommended</small>
-  <button id="reset" hidden>New story</button>
+  <button id="chapters" hidden>Chapters</button><button id="reset" hidden>New story</button>
  </section>
  <section id="cinema" hidden>
   <div id="slate"><small></small><h2></h2><em></em></div>
@@ -55,7 +55,8 @@
   <div id="status"><div id="photo"></div><div id="meters"><div id="health"><i></i></div><div id="ear"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><small>Quiet</small></div></div></div>
   <div id="task"><span></span><div id="goal"></div></div>
   <button id="pause" aria-label="Pause"><svg><use href="#suspend"/></svg></button>
-  <button id="ammo" aria-label="Reload"><svg><use href="#round"/></svg><b>6</b><span>/ 08</span></button>
+  <button id="scope" class="disc" hidden aria-label="Toggle rifle scope">2.5×</button>
+  <button id="swap" hidden aria-label="Switch weapon"></button><button id="ammo" aria-label="Reload"><svg><use href="#round"/></svg><b>6</b><span>/ 08</span></button>
   <button id="heal" class="disc" aria-label="Use dressing"><svg><use href="#med"/></svg><b></b></button>
   <button id="low" class="disc" aria-label="Crouch"><svg><use href="#crouch"/></svg></button>
   <button id="throw" class="disc" aria-label="Throw bottle"><svg><use href="#bottle"/></svg><b></b></button>

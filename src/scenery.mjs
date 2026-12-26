@@ -1,7 +1,8 @@
+import {district} from "./districts.mjs";
 import {Batch,rng,TAU} from "./mesh.mjs";
 const iron=0x434440,stain=0x938a74,steel=0x899489,black=0x181f1e,rust=0x995235,ivory=0xddd6b9;
 export function town(world){
- const {level:L,c,blocks}=world,W=c.width,Z=c.length;
+ const {level:id,c,blocks}=world,L=id===0?0:id===3?1:id===9?2:3,W=c.width,Z=c.length;
  let b=new Batch(),plants=new Batch(),lamps=[],shade=[],rand=rng(541+L);
  function shadow(x,z,w,d,a=.95){shade.push({x,z,w,d,a})}
  function bush(x,y,z,s,type=0){
@@ -177,13 +178,15 @@ export function town(world){
    b.block(x,.27,z,w,.48,1,0xb8b09b,2,3);b.block(x,.76,z,w,.64,.45,ivory,2,3);
    for(let j=0;j<w-.4;j+=.8)b.block(x-w/2+.4+j,.965,z,.37,.15,.47,rust,10);
   }
-  for(let j=0;j<(L===2?2:9);j++){
+  for(let j=0;j<(L===3?(id===5?9:0):L===2?2:9);j++){
    let side=j%2?1:-1;
    bush(x+(j%3===0?side*w/2:rand(w)-w/2),0,z+(j%3?side*d*.5:rand(d)-d/2),.34+rand(.95),j%3);
   }
  }
+ if(L===3)district(id,W,Z,b,blocks,rand,bush,lamp,wire,shadow);
  // Lamp standards, drooping wires, ivy and streetside shop windows.
  for(let side of [-1,1]){
+  if(L===3)break;
   let edge=side*(W+.2);
   if(L!==2){
    b.block(edge+side*5,6,Z*.5,10,13,Z+28,0x6b6855,2,9);
@@ -272,7 +275,7 @@ export function town(world){
   for(let i of [-1,1])b.block(i*(W/2+1),4,z,W-2,8,1,steel,3);
   b.block(0,2.3,z,4,4.6,.45,0x787463,3);
   b.block(0,6.1,z,4.6,3.85,1,stain,2);
-  sign(0,5.7,z-.53,4.8,L===0?6:7);
+  if(id!==2)sign(0,5.7,z-.53,4.8,L===0?2:7);
  }else{
   const u=z+4;
   for(let i=0;i<6;i++)b.rod([0,i*4.05,u],[0,(i+1)*4.05,u],5.3-i*.46,i%2?0xb25541:0xfff5d7,2,28,5.3-(i+1)*.46);
@@ -301,12 +304,12 @@ export function town(world){
  b.block(0,4,-4,W*2,8,2,stain,3);
  for(let i=0;i<46;i++)bush(rand(W*2)-W,0,-1.6,1+rand(3),i%3);
  // Debris, grasses and scattered leaves break up the wet surface.
- for(let i=0;i<(L===2?52:245);i++){
+ for(let i=0;i<(L===3&&id!==5?0:L===2?52:245);i++){
   let x=rand(2*W)-W,z=rand(Z);
   if(Math.abs(x)<1.3&&z<16)continue;
   bush(x,-.04,z,.22+rand(.66),1)
  }
- for(let i=0;i<1350;i++){
+ for(let i=0;i<([4,6].includes(id)?75:975);i++){
   let x=rand(W*2)-W,z=rand(Z),a=rand(TAU),s=.026+rand(.11);
   b.face([x,.014,z],[x+Math.cos(a)*s,.022,z+Math.sin(a)*s],[x+s,.02,z+s],[x+.022,.018,z+.093],rand()>.56?0x7f552d:0x5a5436,0)
  }

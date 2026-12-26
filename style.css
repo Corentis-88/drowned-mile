@@ -68,7 +68,7 @@ em{font:normal .9rem/1.5 Georgia,serif;color:var(--soft)}
 #stick{bottom:calc(var(--pad)*1.35);left:calc(var(--pad)*2.2);width:calc(var(--disc)*1.8);height:calc(var(--disc)*1.8);background:#07121437;border-color:#fcf8de82;display:grid;place-items:center}
 #stick i{width:43%;height:43%;background:#f9efdc50;border-radius:50%;border:1px solid #fff9e29e}
 #toast,#tip{position:absolute;text-align:center;text-shadow:0 2px 4px black;left:50%;transform:translateX(-50%);max-width:50%;width:max-content}
-#toast{color:var(--gold);top:21%;font-size:.93rem;font-weight:700;letter-spacing:.045em}
+#toast{color:var(--gold);top:20.4%;padding:.29em 1.36em;background:linear-gradient(90deg,transparent,#080d11a6 10%,#080d11a6 90%,transparent);font-size:.93rem;font-weight:700;letter-spacing:.045em}
 #tip{bottom:7%;padding:.43em .76em;background:#031116a6;font-size:.91rem}
 #tip:empty,#toast:empty{display:none}
 #interact{position:absolute;bottom:20%;left:50%;transform:translateX(-50%);box-shadow:0 2px 8px #000;min-width:9em;background:#f2d49c}
@@ -92,3 +92,15 @@ aside{display:none}
  #safe{display:none}aside{display:flex;background:linear-gradient(#061314a8,#071312 79%),url("assets/mara.webp") 84% center/cover;flex-direction:column;justify-content:center;text-align:center;align-items:center;padding:20px}
  aside img{height:68px;margin-bottom:22px}aside div{letter-spacing:.19em;color:#f7d895;font-weight:bold}aside h2{font-size:7.9vw;margin-top:1em}aside p{color:#d4dcda}
 }
+#face{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+#scope{right:var(--pad);top:calc(50% - var(--disc) * .55);font-size:.82rem;font-weight:bold}
+#swap{position:absolute;right:var(--pad);top:calc(var(--pad) + max(45px,3.3rem));min-width:6.6em;min-height:41px;background:linear-gradient(90deg,#0002,#071418a6);border-right:2px solid #dfb776;color:#ffe0a5;font-size:.78rem;letter-spacing:.075em}
+#chapters{position:absolute;right:calc(4% + 9em);bottom:3%;font-size:.76rem}
+#chapters:has(+ #reset[hidden]){right:2.5%}
+body[data-mode=choose] #panel .actions{display:grid;grid-template-columns:1fr 1fr;max-width:74%;gap:3px}
+body[data-mode=choose] #panel .actions button{min-height:clamp(29px,10vh,58px);padding:.47em .73em;font-size:clamp(10px,2.55vh,16px);justify-content:start;background-color:#4c777b40}
+body[data-mode=choose] #panel .actions button.primary{background-color:#e4dfd1}
+body[data-mode=choose] #panel h2{font-size:min(5.8vh,38px);margin:.18em}
+body[data-mode=choose] #panel small{margin:0}
+body[data-mode=pause] #panel .actions{gap:.45em}
+@media(max-height:380px){#toast{max-width:56%;font-size:.84rem}#panel button{padding:.54em .71em}#panel p{margin:.25em auto}#panel .manual{margin:.55em auto;font-size:.9em}#panel .options{margin:.23em}#phones{max-width:38%}#swap{font-size:.72rem}#task{width:36%}#photo{height:2.74rem;width:2.74rem}}

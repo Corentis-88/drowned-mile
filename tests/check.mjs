@@ -1,6 +1,6 @@
 import {World,chapters,newStory,bearing,wrap,dist} from "../src/world.mjs";
 import assert from "node:assert/strict";
-for(let i=0;i<3;i++){
+for(let i=0;i<chapters.length;i++){
  let w=new World({...newStory(),stage:i});
  for(const obj of [...w.supplies,...w.items,...w.foes.flatMap(e=>e.home)])assert(w.free(obj.x,obj.z),i+" blocked "+JSON.stringify(obj));
  for(const item of [...w.items,...w.supplies]){
@@ -14,7 +14,7 @@ for(let i=0;i<3;i++){
 }
 export function cross(assist,detour=false){
  let save=newStory();
- for(let stage=0;stage<3;stage++){
+ for(let stage=0;stage<chapters.length;stage++){
   let ended=false,found=false;
   const w=new World(save,assist,(name,event)=>{
    if(name==="save"){
@@ -34,7 +34,7 @@ export function cross(assist,detour=false){
    const move=bearing(p,way);
    let facing=e?bearing(p,e):move;
    p.yaw+=Math.max(-.14,Math.min(.14,wrap(facing-p.yaw)));
-   p.pitch=e?Math.atan2(1.56-p.height,dist(p,e)):0;
+   p.pitch=e?Math.atan2((e.kind==='skitter'?.75:1.56)-p.height,dist(p,e)):0;
    if(e&&w.target()&&!p.cool)w.fire();
    if(p.hp<61&&p.meds)w.heal();
    if(!e&&p.rounds<4)w.reload();
@@ -45,7 +45,7 @@ export function cross(assist,detour=false){
   console.log(w.c.name,{assist,detour,hp:p.hp,shots:w.stats.shots,seconds:w.now.toFixed(1),goal:w.label,letters:w.stats.notes.length});
   assert(ended,"Stuck at "+JSON.stringify([stage,w.label,p.x,p.z,w.siege]));
  }
- assert.equal(save.stage,3);if(detour)assert.equal(save.notes.length,3)
+ assert.equal(save.stage,chapters.length);if(detour)assert.equal(save.notes.length,chapters.length)
 }
 cross(false);cross(true,true);
 {

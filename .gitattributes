@@ -1,4 +1,6 @@
 * text=auto eol=lf
 *.webp binary
 *.mp3 binary
+*.mp4 binary
+*.glb binary
 mile.js linguist-generated=true -whitespace

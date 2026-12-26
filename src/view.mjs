@@ -1,3 +1,5 @@
+import {Arms} from "./arms.mjs";
+import {detail} from "./props.mjs";
 import * as T from "three";
 import {hollow, Batch,rng} from "./mesh.mjs";
 import {town} from "./scenery.mjs";
@@ -36,6 +38,12 @@ function words(){
 const vec=(x,y,z)=>new T.Vector3(x,y,z);
 const colours=[[.556,.666,.665],[.82,.727,.526],[.28,.414,.494]];
 const grades=[[1.08,1.14,1.05],[1.28,1.16,.88],[.65,.84,1.06]];
+const palette=[
+ [colours[0],grades[0]],[[.80,.64,.49],[1.23,1.03,.86]],[[.25,.29,.43],[.7,.76,1.02]],
+ [colours[1],grades[1]],[[.28,.15,.14],[.58,.57,.58]],[[.62,.76,.51],[1.07,1.18,.86]],
+ [[.57,.67,.79],[.78,.94,1.14]],[[.51,.218,.109],[1.19,.69,.45]],[[.126,.175,.30],[.62,.74,.96]],
+ [colours[2],grades[2]]
+];
 export class View{
  constructor(canvas){
   this.renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:devicePixelRatio<1.55,powerPreference:"high-performance",preserveDrawingBuffer:false});
@@ -43,7 +51,7 @@ export class View{
   this.target=new T.WebGLRenderTarget(512,256,{depthBuffer:true});
   this.skyGeo=new T.BoxGeometry(1,1,1);this.canvas=canvas;this.scale=1;this.frames=0;
   this.u={};
-  for(let k of ["flash","storm","chapter","uTime","strike","beacon"])this.u[k]={value:0};
+  for(let k of ["flash","storm","chapter","zone","uTime","strike","beacon"])this.u[k]={value:0};
   for(let k of ["haze","grade","eye"])this.u[k]={value:vec(0,0,0)};
   this.u.actor={value:new T.Vector4()};this.u.size={value:new T.Vector2()};
   this.u.feet={value:Array.from({length:12},()=>vec(0,0,0))};
@@ -53,17 +61,18 @@ export class View{
    for(let [k,v] of [[0,1],[.08,.7],[.23,.29],[.55,.075],[1,0]])g.addColorStop(k,"rgba(255,255,255,"+v+")");
    c.fillStyle=g;c.fillRect(0,0,128,128)
   });
-  this.actorGeo=[hollow(false),hollow(true)];
+  this.actorGeo=Object.fromEntries(["listener","skitter","cantor","brine","diver"].map(k=>[k,hollow(k)]));
   this.rate=0;this.shake=0;this.kick=0;this.light=0;
  }
  async load(ready){
   let count=0;
-  await Promise.all(["road","atlas","trees","fern","brick","sky","objects","storefront","wrack","saloon"].map(async name=>{
+  await Promise.all(["road","atlas","trees","fern","brick","sky","objects","storefront","wrack","saloon","places","tideborn"].map(async name=>{
    const tex=await new T.TextureLoader().loadAsync("assets/"+name+".webp");
    tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=name==="road"?4:2;
    this.u[({road:"ground",sky:"clouds"})[name]||name]={value:tex};
-   ready(++count/10)
-  }))
+   ready(++count/12)
+  }));this.weapon=new Arms(this);
+  await this.renderer.compileAsync(this.weapon.scene,this.weapon.cam)
  }
  resize(){
   let w=innerWidth,h=innerHeight;
@@ -88,10 +97,9 @@ export class View{
   let b=new Batch(),{x,z,type}=item,up=.74,C=0xc98a46;
   if(item.label&&type!=="end")x+=x>0?-.99:.99;
   if(type==="end"){up=2.36}
-  else if(["keys","note","health","bottle","ammo","fuel"].includes(type)){
-   const task=type==="keys"||type==="fuel";
-   if(task)b.block(x,.365,z,1.26,.735,.77,0x90785b,4);
-   else b.block(x,.15,z,.74,.3,.52,0x655d49,4);
+  else if(["keys","note","health","bottle","ammo","fuel","chain","flare"].includes(type)){
+   const task=!!item.label;
+   if(!task)b.block(x,.15,z,.74,.3,.52,0x655d49,4);
    let y=task?.956:.49;
    if(type==="bottle"){
     b.rod([x,y-.19,z],[x,y+.11,z],.094,0x425c42,11);
@@ -107,6 +115,11 @@ export class View{
     }
    }
    up=y+.4
+  }else if(type==="candle"){
+   b.block(x,.62,z,.59,1.24,.59,0x674533,4);b.rod([x,1.25,z],[x,1.85,z],.23,0xffb763,9,10);
+   b.block(x,1.86,z,.54,.061,.54,0x40312b);up=2.12
+  }else if(type==="rope"){
+   b.rod([x,0,z],[x,7,z],.063,0xc8a97a,4);b.oval(x,1.25,z,.13,.23,.13,0xc8893e,4);up=1.7
   }else{
    b.block(x,.53,z,1.12,1.05,.72,0x787d73,3);
    b.block(x,1.25,z,.93,.46,.59,0xd09642,10);
@@ -119,18 +132,25 @@ export class View{
   }
   const model=this.mesh(b.geo(),this.mat);
   const light=this.glow(x,up-.055,z,item.label?.83:.46,item.label?0xffae42:0xc2fff1);
+  // A supply box sits on a separate plinth. Keep the support when a
+  // detailed model arrives and retire the marker without removing machinery.
+  if(["chain","flare","fuel","keys"].includes(type)){
+   const base=new Batch();base.block(x,.365,z,1.26,.735,.77,0x90785b,4);
+   this.mesh(base.geo(),this.mat)
+  }
   return {item,model,light,up}
  }
  setup(w){
   if(this.scene){
-   let keep=[quad,this.skyGeo,...this.actorGeo],mats=new Set();
+   if(this.props)this.scene.remove(this.props.group);
+   let keep=[quad,this.skyGeo,...Object.values(this.actorGeo)],mats=new Set();
    this.scene.traverse(a=>{if(a.material)mats.add(a.material);if(a.geometry&&!a.isSprite&&!keep.includes(a.geometry))a.geometry.dispose()});
    for(let m of mats)m.dispose();
    this.u.shadeMap.value.dispose()
   }
   this.world=w;this.scene=new T.Scene();this.root=new T.Group();this.root.scale.z=-1;this.scene.add(this.root);
-  let L=w.level,s=town(w);
-  this.u.chapter.value=L;this.u.grade.value.set(...grades[L]);this.u.haze.value.set(...colours[L]);
+  let id=w.level,L=id===3?1:id===9?2:0,s=town(w);this.u.zone.value=id;
+  this.u.chapter.value=L;this.u.grade.value.set(...palette[id][1]);this.u.haze.value.set(...palette[id][0]);
   this.u.shadeMap={value:shadows(s.shade)};this.u.edge={value:w.c.width};
   this.mat=this.make(sh.buildingVert,sh.buildingFrag);
   this.mesh(s.solid,this.mat);
@@ -146,23 +166,30 @@ export class View{
   this.flare=this.glow(0,0,0,1,0xff9a43,0);
   let ball=new Batch();ball.rod([0,0,0],[.14,.28,0],.074,0x678455,11);
   this.glass=this.mesh(ball.geo(),this.mat);
+  this.props=detail(this,w,s);
+  this.spheres=Array.from({length:6},()=>{const a=new Batch();a.oval(0,0,0,.149,.126,.149,0xcefc48,9,8);return [this.mesh(a.geo(),this.mat),this.glow(0,0,0,1.28,0xb5ff21)]});
+  this.ember=this.glow(0,0,0,6,0xff4a16,0);
   this.weather(L);this.resize();this.frames=0;this.shake=this.kick=this.light=0;this.stormAt=L===2?2.4:9;
  }
  weather(L){
   const r=rng(708),pts=[];
-  for(let i=0;i<(L===1?480:L===0?2800:4320);i++){
+  for(let i=0;i<([2,3,4,5,7,8].includes(this.world.level)?560:L===0?2600:4320);i++){
    let x=r(29),y=r(10),z=r(29);pts.push(x,y,z,x+.0001,y,z)
   }
   let g=new T.BufferGeometry();g.setAttribute("position",new T.Float32BufferAttribute(pts,3));
   let mat=new T.ShaderMaterial({uniforms:this.u,transparent:true,depthWrite:false,
    vertexShader:`
-   uniform float chapter,uTime;
+   uniform float chapter,uTime,zone;
    uniform vec3 eye;
    varying float alpha;
    void main(){
     vec3 p=position;
     float f=mod(float(gl_VertexID),2.);
-    if(chapter==1.){
+    if(zone==6.){
+      p+=vec3(1.3*uTime+sin(uTime+p.y),-2.8*uTime,.57*uTime);p.y+=f*.056;p.x-=f*.034;
+    }else if(zone==7.){
+      p.y+=uTime*2.+f*.15;p.x+=sin(p.z+uTime)*.68+uTime+f*.038;
+    }else if(zone!=0.&&zone!=1.&&zone!=9.){
       p+=vec3(sin(p.y+uTime*.7),-.31*uTime,sin(uTime*.43+p.x));
       p.y+=f*.021;
     }else{
@@ -173,11 +200,11 @@ export class View{
     p+=eye;p.z=-p.z;
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
    }`,
-   fragmentShader:`uniform float chapter;varying float alpha;
-   void main(){gl_FragColor=chapter==1.?vec4(1.,.9,.6,alpha*.85):vec4(.78,.87,.93,alpha*.195);}`});
+   fragmentShader:`uniform float chapter,zone;varying float alpha;
+   void main(){gl_FragColor=zone==7.?vec4(1.,.49,.12,alpha):zone==6.?vec4(.92,.97,1.,alpha):zone!=0.&&zone!=1.&&zone!=9.?vec4(1.,.9,.6,alpha*.85):vec4(.78,.87,.93,alpha*.195);}`});
   this.drops=new T.LineSegments(g,mat);this.drops.frustumCulled=false;this.scene.add(this.drops);
   // Soft shafts of light break through the railway canopy.
-  if(L===1){
+  if([3,5].includes(this.world.level)){
    let beam=new Batch();
    for(let j=0;j<32;j++){
     let x=r(23)-13,z=7+r(89),w=r(3)+1;
@@ -190,8 +217,8 @@ export class View{
   }
  }
  person(e){
-  const mat=this.make(sh.buildingVert,sh.buildingFrag,{PERFORMER:1},{actor:{value:new T.Vector4()},strike:{value:0}});
-  let obj=this.mesh(this.actorGeo[+e.heavy],mat);
+  const mat=this.make(sh.buildingVert,sh.buildingFrag,{PERFORMER:1},{actor:{value:new T.Vector4()},strike:{value:0},animal:{value:e.kind==="skitter"?1:0}});
+  let obj=this.mesh(this.actorGeo[e.kind],mat);
   this.people.set(e,obj);return obj
  }
  project(x,y,z){
@@ -201,8 +228,10 @@ export class View{
  draw(dt,reduced,cinematic=false){
   let {cam,world:w,renderer:r,mirror:m,scene,u}=this;
   let p=w.p,t=w.now;this.frames++;
+  let zoom=p.scoped?2.5:1;
+  if(cam.zoom!==zoom){cam.zoom=zoom;cam.updateProjectionMatrix()}
   this.light=Math.max(0,this.light-dt*1.65);
-  if(w.level!==1&&t>=this.stormAt){this.stormAt=t+11+Math.random()*16;this.light=.52;w.emit("thunder")}
+  if([0,1,9].includes(w.level)&&t>=this.stormAt){this.stormAt=t+11+Math.random()*16;this.light=.52;w.emit("thunder")}
   this.shake=Math.max(0,this.shake-dt*2);this.kick=Math.max(0,this.kick-dt*5.4);
   let bob=reduced?0:Math.min(1,p.speed/3.3);
   let a=reduced?0:this.shake;
@@ -211,13 +240,22 @@ export class View{
   cam.rotation.set(p.pitch+this.kick*(reduced?.01:.067)+a*.086*Math.sin(66*t),-p.yaw+a*.05*Math.cos(42*t),Math.sin(p.walk)*.013*bob+a*.07*Math.sin(27*t));
   cam.updateMatrixWorld();
   u.eye.value.set(p.x,p.height,p.z);u.uTime.value=t;u.storm.value=this.light;u.flash.value=p.flash*8;
-  u.beacon.value=w.level===2&&w.index===3&&!w.siege?1:0;this.beam.material.opacity=u.beacon.value;
+  u.beacon.value=w.level===9&&w.index===3&&!w.siege?1:0;this.beam.material.opacity=u.beacon.value;
   this.flare.position.set(p.x+Math.sin(p.yaw+.17)*1.6,p.height-.16,p.z+Math.cos(p.yaw+.17)*1.6);
   this.flare.material.opacity=p.flash*8;
+  this.props.draw(p);
+  for(let [i,[a,s]] of this.spheres.entries()){
+   const ball=w.spit[i];s.visible=a.visible=!!ball;
+   if(ball){a.position.set(ball.x,ball.y,ball.z);s.position.copy(a.position)}
+  }
+  this.ember.visible=!!w.spark;
+  if(w.spark){this.ember.position.set(w.spark.x,1,w.spark.z);this.ember.material.opacity=Math.min(1.6,w.spark.time*2);u.flash.value+=w.spark.time*.16}
   for(let o of this.markers){
-   let a=o.item;o.model.visible=!cinematic&&!a.taken&&(!a.label||w.items.indexOf(a)>=w.index);
-   o.light.visible=!cinematic&&!a.taken&&(!a.label||a===w.task);
-   o.light.material.opacity=.67+.29*Math.sin(t*4+a.z)
+   let a=o.item,lit=a.type==="candle"&&w.items.indexOf(a)<w.index;
+   o.model.visible=!a.upgraded&&!cinematic&&!a.taken&&(!a.label||lit||w.items.indexOf(a)>=w.index);
+   o.light.visible=!cinematic&&!a.taken&&(!a.label||a===w.task||lit);
+   if(lit)o.light.scale.setScalar(3.2+.21*Math.sin(t*5+a.z));
+   o.light.material.opacity=lit?.96+.07*Math.sin(t*6+a.z):.67+.29*Math.sin(t*4+a.z)
   }
   this.glass.visible=!!w.bottle;
   if(w.bottle){
@@ -228,12 +266,12 @@ export class View{
   for(let x of u.feet.value)x.z=0;
   w.foes.forEach((e,i)=>{
    const a=this.people.get(e)||this.person(e);
-   a.visible=e.down<1&&dist(e,p)<49;
+   a.visible=e.down<1&&dist(e,p)<(p.scoped?60:49);
    if(a.visible){
     a.position.set(e.x,-.07-e.down*1.11,e.z);a.rotation.order="YXZ";
-    a.rotation.set(.05+e.down*1.18-e.hit*.73+e.wind*.54,e.face,.07*Math.sin(t*3+e.id)+e.hit*.4);
-    a.scale.setScalar(e.heavy?1.12:1.04);
-    a.material.uniforms.actor.value.set(e.step,e.freeze?0:e.anger?1:.45,e.hit,0);
+    a.rotation.set(.05+e.down*1.18-e.hit*.73+e.wind*.54+(e.charge?.29:e.cast?-.13:0),e.face,.07*Math.sin(t*3+e.id)+e.hit*.4);
+    a.scale.setScalar(e.heavy?1.22:e.kind==="brine"?.94:1.04);
+    a.material.uniforms.actor.value.set(e.step,e.freeze?0:e.anger?1:.45,e.hit+(e.cast?(.54+.36*Math.sin(t*20)):0),0);
     a.material.uniforms.strike.value=e.wind>0?Math.sin(3.14*e.wind/.54):0;
     if(i<12)u.feet.value[i].set(e.x,e.z,.82)
    }
@@ -245,6 +283,6 @@ export class View{
    r.setRenderTarget(this.target);r.render(scene,m);r.setRenderTarget(null);
    this.floor.visible=this.drops.visible=true
   }
-  r.render(scene,cam)
+  r.render(scene,cam);if(!cinematic&&!p.scoped)this.weapon.draw(w,reduced)
  }
 }

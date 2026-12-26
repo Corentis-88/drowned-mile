@@ -3,17 +3,26 @@ import {View} from "./view.mjs";
 import {Mix,lines,reels} from "./audio.mjs";
 import {Hud,$,icon} from "./hud.mjs";
 
-const key="corentis.drowned.1";
+import {migrate} from "./route.mjs";
+const key="corentis.drowned.43";
 let settings={on:true,assist:false,reduced:matchMedia("(prefers-reduced-motion: reduce)").matches,story:null};
 let stored=true;
-try{Object.assign(settings,JSON.parse(localStorage.getItem(key)||"{}"))}catch{stored=false}
+try{
+ const fresh=localStorage.getItem(key);
+ if(fresh)Object.assign(settings,JSON.parse(fresh));
+ else{
+  const old=JSON.parse(localStorage.getItem("corentis.drowned.1")||"{}");
+  Object.assign(settings,old,{story:migrate(old.story)});
+ }
+}catch{stored=false}
+settings.best=Math.max(settings.best||0,settings.story?.classic?0:settings.story?.stage||0);
 function save(){
  try{localStorage.setItem(key,JSON.stringify(settings))}catch{stored=false}
 }
 const hud=new Hud(),audio=new Mix(settings.on);
 let w,v,mode="title",clock=0,modeTime=0,last=0,playingLine=null,cinema=-1,clip=0,returned,letter;
 let stick=null,look=null,keyboard=navigator.maxTouchPoints===0,dx=0,dz=0,keys=new Set(),timeBuffer=0,stamp=0;
-let ready=false,seconds=0,frames=0,preview=null,director=null;
+let staged=null,ready=false,seconds=0,frames=0,preview=null,director=null;
 const px="px",mobile=()=>matchMedia("(orientation:portrait)").matches;
 const progress=p=>{$("loading").firstElementChild.style.width=Math.round(p*100)+"%"};
 const resetInput=()=>{
@@ -21,14 +30,18 @@ const resetInput=()=>{
  const joy=$("stick");joy.style.left=joy.style.top=joy.style.bottom=joy.firstElementChild.style.transform="";
 };
 function writeTitle(){
- let story=settings.story,finished=story?.stage===3;
+ let story=settings.story,finished=story?.stage===10;
+ $("chapters").hidden=!ready||!settings.best;
  $("start").firstElementChild.textContent=ready?(story&&!finished?"Continue":finished?"Play again":"Begin"):"Loading";
- $("reset").hidden=!story||finished;
+ $("reset").hidden=!ready||!story||finished;
  $("loading").hidden=ready;
  $("start").disabled=!ready;
  icon("sound",settings.on?"volume":"quiet")
 }
+const film=$("face");
+function stopFilm(){film.pause();film.hidden=true}
 function screen(s,photo="mara"){
+ stopFilm();
  mode=s;modeTime=0;resetInput();document.body.dataset.mode=s;
  $("still").style.backgroundImage="url(assets/"+photo+".webp)";
  $("still").style.backgroundPosition=photo==="rail"?"20% 50%":photo==="home"?"50% 45%":"75% 39%";
@@ -71,20 +84,25 @@ function guide(back=false){
  const mobileText=keyboard?[
   "Move with WASD. Drag to look or use the arrow keys. Hold Shift to run. E uses the gold marker.",
   "C toggles crouch. B throws a bottle towards the crosshair. A noise draws the blind to its source.",
-  "Space fires once. R reloads. At arm’s length, Space strikes. Sneak up for a quiet takedown.",
+  "Space fires or strikes up close. R reloads. Q or 1–5 switches weapons. Z toggles the scope.",
   "Walk over supplies. H uses a dressing. Esc pauses. Story assist adds aim support and reduces damage."
  ]:[
   "Move with your left thumb. Drag with your right to look. Follow the amber diamond and tap the prompt.",
   "Tap the crouching figure for quiet steps. Throw a bottle to lead the blind away from your route.",
-  "Aim and tap the crosshair once per shot. Up close it becomes a blade. Tap the rounds to reload.",
+  "Tap the crosshair to shoot or strike. Tap rounds to reload. Tap the weapon name to switch. 2.5× toggles the rifle scope.",
   "Walk over supplies. Tap the cross to heal. Story assist widens aim support and reduces damage."
  ];
  menus("Field guide","Crossing the mile",'<div class="manual">'+mobileText.map((v,i)=>"<div><b>"+["Find Liv","Listen","Fight","Survive"][i]+"</b>"+v+"</div>").join("")+"</div>",[["Back",()=>back?pause():screen("title")]],true)
 }
 function pause(){
  screen("pause");
- menus("Chapter 0"+(w.level+1)+"   /   "+w.c.time,w.c.name,"<p>"+w.label+" · "+w.stats.notes.length+" / 3 letters</p>",
- [["Resume",resume],["Guide",()=>guide(true)],["Restart",()=>confirmReset(false)],["Main menu",()=>screen("title")]],true)
+ menus("Chapter "+w.c.number+"   /   "+w.c.time,w.c.name,"<p>"+w.label+" · "+w.stats.notes.length+" / 10 letters</p>",
+ [["Resume",resume],["Guide",()=>guide(true)],...(w.rack.length>1?[["Weapons",kit]]:[]),["Restart",()=>confirmReset(false)],["Main menu",()=>screen("title")]],true)
+}
+function kit(){
+ screen("guideGame");
+ menus("Choose weapon","Field kit","<p>Tap a weapon to equip it. Each has its own ammunition.</p>",
+ w.rack.map(g=>[g.short+"  "+(g===w.gun?w.p.rounds+w.p.reserve:g.rounds+g.reserve),()=>{w.equip(g.key);resume()}]).concat([["Back",pause]]))
 }
 function resume(){audio.start();screen("play")}
 function confirmReset(all){
@@ -102,46 +120,61 @@ function confirmReset(all){
 function endCard(){
  screen("ending","rescue");
  let s=settings.story,time=Math.round(s.time),span=Math.floor(time/60)+"m "+time%60+"s";
- menus("Lantern Point  /  First light","Home.","<p>By dawn, the boat was close enough for Liv to read the name of their street on its hull.</p><p>"+span+"  ·  "+s.shots+(s.shots===1?" shot":" shots")+"  ·  "+s.notes.length+" of 3 letters<br>"+(s.kills===0?"You crossed without taking a life.":s.kills+" drowned put to rest.")+"</p>",[["Main menu",()=>screen("title")]])
+ menus("Lantern Point  /  First light","Home.","<p>By dawn, the boat was close enough for Liv to read the name of their street on its hull.</p><p>"+span+"  ·  "+s.shots+(s.shots===1?" shot":" shots")+"  ·  "+s.notes.length+" of 10 letters<br>"+(s.kills===0?"You crossed without taking a life.":s.kills+" drowned put to rest.")+"</p>",[["Main menu",()=>screen("title")]])
 }
 function speak(id){
  const [a,b,text]=lines[id];playingLine={id,text,left:b-a+.28};
  audio.speak(id);hud.line(playingLine)
 }
+function prepare(story){
+ const q=new World(story,settings.assist,s=>{if(s==="thunder")audio.fx(s)});
+ q.arrival={...q.p};v.setup(q);return q
+}
 function cut(stage){
- cinema=stage;clip=0;
+ cinema=stage;clip=0;director=null;preview=null;
  const c=chapters[stage];
- screen("cut",c?.photo||"home");
+ screen("cut",c?.photo||(c?"rail":"home"));
+ // Stage each real level under its introduction. Hand control to the same scene,
+ // preserving uploaded textures, compiled programs and in-flight prop requests.
+ if(c){
+  preview=staged?.level===stage&&staged.index===0&&!settings.story.index?staged:prepare(settings.story);
+  staged=null;
+  if(!c.photo)shot("ma");else v.draw(0,settings.reduced,true)
+ }
  const slate=$("slate");
- slate.firstElementChild.textContent=c?"Chapter   0"+(stage+1)+"     /     "+c.time:"25 December   /   06.19";
+ slate.firstElementChild.textContent=c?"Chapter   "+c.number+"     /     "+c.time:"25 December   /   06.19";
  slate.querySelector("h2").textContent=c?.name||"First light";
  slate.lastElementChild.textContent=c?.place||"Lantern Point";
  slate.style.opacity=1;audio.stopLine();playingLine=null;
- director=null;preview=null;
  const next=chapters[stage+1]?.photo||"home";
- for(const name of [next,...[["liv"],["liv","knit"],["liv"],["rescue"]][stage]]){
+ for(const name of [next,...(stage===3?["liv","knit"]:stage===10?["rescue"]:["liv"])]){
   const pre=new Image();pre.src="assets/"+name+".webp"
  }
- if(stage===3&&audio.ctx)audio.burst(1.1,300,.22)
+ if(stage===10&&audio.ctx)audio.burst(1.1,300,.22)
 }
 // Intercut the radio performances with live tracking shots of the playable maps.
 function shot(id){
  const list={m0:"mara",l0:"liv",m1:"street",l1:"listener",m2:"rail",l2:"platform",m3:"knit",l3:"liv",m4:"coast",l4:"harbour",m6:"home",l6:"home",l7:"home",m7:"rescue"};
- const key=list[id];
- if(["street","listener","platform","harbour"].includes(key)){
-  if(!preview){
-   preview=new World({...newStory(),stage:cinema},true,(s)=>{if(s==="thunder")audio.fx(s)});
-   v.setup(preview);
-   for(let a of v.markers){a.model.visible=false;a.light.visible=false}
-  }
+ const key=list[id]||(id[0]==="m"?"establish":"tracking");
+ stopFilm();
+ if(["street","listener","platform","harbour","establish","tracking"].includes(key)){
   director={key,at:modeTime};$("still").hidden=true;
  }else{
   director=null;$("still").hidden=false;$("still").style.backgroundImage="url(assets/"+key+".webp)";
+  if(["m0","l0","l3","m4"].includes(id)&&!settings.reduced){
+   film.src="assets/"+id+".mp4";film.muted=true;film.style.objectPosition=key==="liv"?"23% center":"75% 39%";
+   film.play().then(()=>{if(mode==="cut"&&playingLine?.id===id)film.hidden=false}).catch(()=>{})
+  }
   $("still").style.backgroundPosition=key==="liv"||key==="rail"?"23% center":key==="home"?"center":"75% 39%";
  }
 }
 function cameraRun(dt){
  const q=preview,p=q.p,f=settings.reduced?1.1:modeTime-director.at;
+ if(director.key==="establish")Object.assign(p,{x:-1.35+.42*f,z:1.7+f*.61,yaw:.12-.038*f,height:.77+f*.19,pitch:cinema===2?.25:.09});
+ if(director.key==="tracking"){
+  const e=q.foes[0];
+  Object.assign(p,{x:e.x-.85+.29*f,z:e.z-6+f*.54,yaw:.115-.042*f,height:.74+.042*f,pitch:e.kind==="skitter"?.018:.17})
+ }
  if(director.key==="street")Object.assign(p,{x:-1.54+f*.28,z:4+f*.62,yaw:.104-.031*f,height:.86+.16*f,pitch:.009});
  if(director.key==="listener")Object.assign(p,{x:1.58-f*.125,z:15.84+f*.39,yaw:.083+f*.034,height:1.12,pitch:.083});
  if(director.key==="platform")Object.assign(p,{x:-1.9+f*.46,z:4+f*.8,yaw:.15-f*.056,height:1.2,pitch:.09});
@@ -152,12 +185,13 @@ function cameraRun(dt){
 }
 function finishCut(){
  audio.stopLine();playingLine=null;hud.line(null);
- if(cinema===3)endCard();else launch()
+ if(cinema===10)endCard();else launch()
 }
 function begin(fresh){
  if(!ready)return;
+ if(fresh)staged=null;
  audio.start();audio.fx("click");
- const again=!fresh&&settings.story&&settings.story.stage<3;
+ const again=!fresh&&settings.story&&settings.story.stage<10;
  if(!again){settings.story=newStory();save()}
  if(again&&settings.story.index>0)launch();else cut(settings.story.stage)
 }
@@ -173,10 +207,11 @@ function event(name,a){
  }
  if(name==="next"){
   a.entry={...a};delete a.entry.entry;
-  settings.story=a;save();cut(a.stage);return
+  settings.story=a;settings.best=Math.max(settings.best,a.stage);save();cut(a.stage);return
  }
  if(name==="take")hud.message(a);
- if(name==="fire"){v.kick=1;v.shake=.25}
+ if(name==="fire"){v.kick=1;v.shake=a===1?.46:a===3?.095:.25}
+ if(name==="switchgun"){hud.cue=.21;v.kick=0}
  if(name==="strike"||name==="toss"||name==="use"){hud.cue=.51}
  if(name==="wound"||name==="fallen")hud.hit=.21;
  if(name==="hurt")v.shake=.88;
@@ -190,14 +225,23 @@ function event(name,a){
  audio.fx(name,w.p,a);
 }
 function launch(){
- w=new World(settings.story,settings.assist,event);
- v.setup(w);preview=null;director=null;hud.msgTime=0;hud.hit=0;hud.cue=0;timeBuffer=0;
+ if(staged&&staged.level===settings.story.stage&&staged.index===settings.story.index)preview=staged;
+ staged=null;
+ if(preview&&preview.level===settings.story.stage){
+  w=preview;w.p=w.arrival;w.now=0;w.emit=event;w.assist=settings.assist;
+  for(let e of w.foes){e.step=e.id;e.face=Math.PI}
+  v.frames=0;v.light=0;v.stormAt=w.level===9?2.4:9;
+ }else{
+  w=new World(settings.story,settings.assist,event);v.setup(w)
+ }
+ frames=seconds=0;preview=null;director=null;hud.msgTime=0;hud.hit=0;hud.cue=0;timeBuffer=0;
  screen("play");v.draw(0,settings.reduced);
  if(!w.index&&w.level===0)hud.message("Find Liv before high tide",2.7);
- if(w.level===2&&w.index===3)hud.message("Keep moving until the light comes on",3);
+ if(w.unlock)hud.message("New · "+w.gun.name+" · "+w.gun.tip,4);
+ if(w.level===9&&w.index===3)hud.message("Keep moving until the light comes on",3);
  last=performance.now()
 }
-const actions={attack:()=>w.fire(),throw:()=>w.throw(),heal:()=>w.heal(),ammo:()=>w.reload(),
+const actions={scope:()=>{if(w.gun.key===2){w.p.scoped=!w.p.scoped;audio.fx("switchgun",w.p)}},swap:()=>w.equip(),attack:()=>w.fire(),throw:()=>w.throw(),heal:()=>w.heal(),ammo:()=>w.reload(),
  low:()=>{w.p.low=!w.p.low;hud.message(w.p.low?"Crouching · quiet steps":"Standing",1.3)},
  interact:()=>w.use(),pause};
 // A secondary finger may never dispatch click while the stick is held.
@@ -235,7 +279,7 @@ function analog(x,y){
 function drag(e){
  if(!look||look.id!==e.pointerId)return;
  let p=w.p;
- const s=(e.pointerType==="mouse"?1.93:2.53)/innerHeight;
+ const s=(e.pointerType==="mouse"?1.93:2.53)/innerHeight/(p.scoped?2.5:1);
  p.yaw=wrap(p.yaw+(e.clientX-look.x)*s);p.pitch=clamp(p.pitch-(e.clientY-look.y)*s*.64,-1.12,1.16);
  look.x=e.clientX;look.y=e.clientY
 }
@@ -266,7 +310,16 @@ function release(e){
 }
 for(let event of ["pointerup","pointercancel","lostpointercapture"])window.addEventListener(event,release);
 window.addEventListener("contextmenu",e=>e.preventDefault());
-const binds={Space:"attack",KeyF:"attack",KeyC:"low",KeyB:"throw",KeyH:"heal",KeyR:"ammo",KeyE:"interact",Escape:"pause",KeyP:"pause"};
+$("chapters").onclick=()=>{
+ screen("choose");
+ const list=chapters.filter((_,i)=>i<=settings.best);
+ menus("Revisit an unlocked chapter","The crossing","",list.map(c=>[c.number+"   "+c.name,()=>{
+  menus("Chapter "+c.number,c.name,"<p>Start here with a fresh kit? This replaces your active checkpoint.</p>",[["Cancel",()=>screen("title")],["Start",()=>{
+   staged=null;settings.story={...newStory(),stage:c.id};save();audio.start();cut(c.id)
+  }]])
+ }]).concat([["Back",()=>screen("title")]]))
+};
+const binds={KeyZ:"scope",KeyQ:"swap",Space:"attack",KeyF:"attack",KeyC:"low",KeyB:"throw",KeyH:"heal",KeyR:"ammo",KeyE:"interact",Escape:"pause",KeyP:"pause"};
 window.addEventListener("keydown",e=>{
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.code==="Tab")return;
@@ -275,7 +328,7 @@ window.addEventListener("keydown",e=>{
  if(e.code==="Space"||e.code.startsWith("Arrow"))e.preventDefault();
  if(e.repeat)return;
  if(mode==="play"){
-  keys.add(e.code);
+  keys.add(e.code);if(/^Digit[1-5]$/.test(e.code))w.equip(Number(e.code.slice(-1))-1);
   if(binds[e.code]){e.preventDefault();actions[binds[e.code]]()}
  }else if(mode==="cut"&&["Space","Escape","Enter"].includes(e.code))finishCut();
  else if(mode==="title"&&(e.code==="Enter"||e.code==="Space"))begin(false);
@@ -285,10 +338,10 @@ window.addEventListener("keyup",e=>keys.delete(e.code));
 function leave(){resetInput();if(mode==="play")pause()}
 window.addEventListener("blur",leave);
 document.addEventListener("visibilitychange",()=>{
- if(document.hidden){leave();audio.ctx?.suspend().catch(()=>{})}
- else{audio.ctx?.resume().catch(()=>{});last=performance.now()}
+ if(document.hidden){film.pause();leave();audio.ctx?.suspend().catch(()=>{})}
+ else{if(!film.hidden)film.play().catch(()=>{});audio.ctx?.resume().catch(()=>{});last=performance.now()}
 });
-window.addEventListener("resize",()=>{hud.size();v?.resize();if(mobile()){leave();audio.ctx?.suspend().catch(()=>{})}else if(mode==="cut")audio.ctx?.resume().catch(()=>{})});
+window.addEventListener("resize",()=>{hud.size();v?.resize();if(mobile()){film.pause();leave();audio.ctx?.suspend().catch(()=>{})}else if(mode==="cut"){if(!film.hidden)film.play().catch(()=>{});audio.ctx?.resume().catch(()=>{})}});
 const held=code=>keys.has(code)?1:0;
 function loop(now){
  let elapsed=(now-last)*.001,dt=clamp(elapsed,0,.1);last=now;
@@ -317,9 +370,9 @@ function loop(now){
    }
    $("slate").style.opacity=modeTime>4.9?0:1;
    if(mode==="cut"&&director)cameraRun(dt);
-   if(mode==="cut"&&(cinema===0||cinema===2)&&!director)hud.ambient(clock,settings.reduced)
+   if(mode==="cut"&&(cinema===0||cinema===9)&&!director)hud.ambient(clock,settings.reduced)
   }else if(mode==="title")hud.ambient(clock,settings.reduced,true);
-  audio.tick(dt,mode,w,!!playingLine)
+  audio.tick(dt,mode,mode==="cut"?chapters[cinema]?{level:cinema}:{level:10}:w,!!playingLine)
  }
  requestAnimationFrame(loop)
 }
@@ -332,6 +385,17 @@ async function bootstrap(){
   const picture=async name=>{let el=new Image();el.src="assets/"+name+".webp";await el.decode()};
   const sound=audio.load().catch(()=>{$("phones").textContent="Audio unavailable · captions on";audio.on=false;audio.files={}});
   await Promise.all([v.load(f=>{a=f;update()}),sound.then(()=>{b=1;update()}),picture("mara"),picture("weapon")]);
+  // Compile the first playable view while the title still has a loading indicator.
+  const initial=settings.story?.stage<10?settings.story:newStory();
+  staged=prepare(initial);v.draw(0,settings.reduced,false);
+  // Ask the browser to rasterise the actual controls during title loading.
+  // A near-transparent, inert layer still gets composited on mobile browsers.
+  const bars=$("hud"),overlay=$("fx");
+  bars.inert=true;bars.hidden=false;bars.style.opacity=overlay.style.opacity=".005";
+  hud.play(staged,v,0,settings.reduced,keyboard);
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  hud.c.clearRect(0,0,innerWidth,innerHeight);bars.hidden=true;bars.inert=false;
+  bars.style.opacity=overlay.style.opacity="";
   ready=true;writeTitle()
  }catch(e){
   console.error(e);

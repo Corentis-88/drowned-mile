@@ -1,0 +1,25 @@
+# Model sources
+
+The following models come from [Poly Haven](https://polyhaven.com/license) under CC0. The game uses reduced meshes, repacked textures and Meshopt compression.
+
+- [barrel 03](https://polyhaven.com/a/barrel_03)
+- [coast rocks 05](https://polyhaven.com/a/coast_rocks_05)
+- [concrete road barrier](https://polyhaven.com/a/concrete_road_barrier)
+- [dead tree trunk](https://polyhaven.com/a/dead_tree_trunk)
+- [fern 02](https://polyhaven.com/a/fern_02)
+- [fir sapling](https://polyhaven.com/a/fir_sapling)
+- [flower ursinia](https://polyhaven.com/a/flower_ursinia)
+- [grass medium 01](https://polyhaven.com/a/grass_medium_01)
+- [hanging industrial lamp](https://polyhaven.com/a/hanging_industrial_lamp)
+- [industrial wall lamp](https://polyhaven.com/a/industrial_wall_lamp)
+- [metal toolbox](https://polyhaven.com/a/metal_toolbox)
+- [modular wooden pier](https://polyhaven.com/a/modular_wooden_pier)
+- [plastic crate 01](https://polyhaven.com/a/plastic_crate_01)
+- [portable generator](https://polyhaven.com/a/portable_generator)
+- [portable searchlight](https://polyhaven.com/a/portable_searchlight)
+- [power box 01](https://polyhaven.com/a/power_box_01)
+- [rock moss set 01](https://polyhaven.com/a/rock_moss_set_01)
+- [street lamp 01](https://polyhaven.com/a/street_lamp_01)
+- [tree stump 01](https://polyhaven.com/a/tree_stump_01)
+- [wooden barrels 01](https://polyhaven.com/a/wooden_barrels_01)
+- [wooden crate 02](https://polyhaven.com/a/wooden_crate_02)
