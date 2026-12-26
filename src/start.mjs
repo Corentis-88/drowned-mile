@@ -384,7 +384,7 @@ async function bootstrap(){
   const update=()=>progress(.06+.54*a+.4*b);
   const picture=async name=>{let el=new Image();el.src="assets/"+name+".webp";await el.decode()};
   const sound=audio.load().catch(()=>{$("phones").textContent="Audio unavailable · captions on";audio.on=false;audio.files={}});
-  await Promise.all([v.load(f=>{a=f;update()}),sound.then(()=>{b=1;update()}),picture("mara"),picture("weapon")]);
+  await Promise.all([v.load(f=>{a=f;update()}),sound.then(()=>{b=1;update()}),picture("mara")]);
   // Compile the first playable view while the title still has a loading indicator.
   const initial=settings.story?.stage<10?settings.story:newStory();
   staged=prepare(initial);v.draw(0,settings.reduced,false);

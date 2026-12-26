@@ -94,12 +94,6 @@ export class Hud{
   $("scope").classList.toggle("pressed",!!p.scoped);
   $("swap").hidden=w.rack.length<2;
   $("swap").textContent=w.gun.short+" ⇄";
-  $("weapon").hidden=!!p.equipped;
-  const walk=reduced?0:Math.min(1,p.speed*.26);
-  const up=p.reload?Math.sin(p.reload/w.gun.reload*Math.PI):0;
-  const x=Math.sin(p.walk)*walk*H*.017,y=H*(.012*Math.sin(t*2)+walk*Math.cos(p.walk*2)*.013+up*.34+(p.low?.041:0)+Math.max(0,this.cue)*.88);
-  $("weapon").style.transform="translate("+x+"px,"+(y-v.kick*H*.092)+"px) rotate("+(-v.kick*11+up*19)+"deg)";
-  $("weapon").style.filter=[2,4,8,9].includes(w.level)?"brightness(.57) saturate(.69)":"brightness(.86)";
   c.save();c.translate(W/2,H/2);c.scale(S,S);
   if(p.scoped){
    const R=H*.444/S;
@@ -124,7 +118,7 @@ export class Hud{
   if(p.reload>0){c.strokeStyle="#eadabe";c.beginPath();c.arc(0,0,19,-1.57,-1.57+TAU*(1-p.reload/w.gun.reload));c.stroke()}
   c.restore();
   if(p.flash>0){
-   let X=W*.5+H*[.146,.034,.03,.05,.167][p.equipped]+x,Y=H*[.61,.543,.537,.575,.613][p.equipped]+(p.equipped?0:y)-v.kick*H*.083;
+   const tip=v.weapon.tip;let X=(1+tip.x)*W*.5,Y=(1-tip.y)*H*.5;
    if(p.scoped){X=W*.5;Y=H*.5}
    let g=c.createRadialGradient(X,Y,0,X,Y,H*.21);g.addColorStop(0,"#fffce7");g.addColorStop(.11,"#ffb252");g.addColorStop(1,"#ff832000");
    c.globalAlpha=p.flash*8;c.fillStyle=g;c.fillRect(0,0,W,H);c.globalAlpha=1

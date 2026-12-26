@@ -1,3 +1,4 @@
+import {scatter} from "./scatter.mjs";
 import {Arms} from "./arms.mjs";
 import {detail} from "./props.mjs";
 import * as T from "three";
@@ -54,6 +55,8 @@ export class View{
   for(let k of ["flash","storm","chapter","zone","uTime","strike","beacon"])this.u[k]={value:0};
   for(let k of ["haze","grade","eye"])this.u[k]={value:vec(0,0,0)};
   this.u.actor={value:new T.Vector4()};this.u.size={value:new T.Vector2()};
+  this.u.flareLight={value:new T.Vector4(0,0,0,0)};
+  this.u.wash={value:vec(0,0,9)};
   this.u.feet={value:Array.from({length:12},()=>vec(0,0,0))};
   this.u.reflected={value:this.target.texture};this.u.signage={value:words()};
   this.glowTex=paint(128,128,c=>{
@@ -164,11 +167,20 @@ export class View{
   this.people=new Map();
   this.beam=this.glow(0,26.26,102.6,14,0xffc884,0);
   this.flare=this.glow(0,0,0,1,0xff9a43,0);
-  let ball=new Batch();ball.rod([0,0,0],[.14,.28,0],.074,0x678455,11);
+  let ball=new Batch();
+  const glass=(a,b,r,c,t=r,mat=11)=>ball.rod([0,a,0],[0,b,0],r,c,mat,16,t);
+  glass(-.112,.061,.044,0x2b6848);
+  glass(-.108,-.096,.046,0x233c35);
+  glass(-.066,.022,.0446,0xd9c69b,.0446,2);
+  glass(.003,.018,.045,0x9b3927,.045,0);
+  glass(.061,.099,.044,0x568468,.017);
+  glass(.099,.157,.017,0x61966b);
+  glass(.151,.166,.021,0xa6b8a4,.021,3);
   this.glass=this.mesh(ball.geo(),this.mat);
   this.props=detail(this,w,s);
   this.spheres=Array.from({length:6},()=>{const a=new Batch();a.oval(0,0,0,.149,.126,.149,0xcefc48,9,8);return [this.mesh(a.geo(),this.mat),this.glow(0,0,0,1.28,0xb5ff21)]});
   this.ember=this.glow(0,0,0,6,0xff4a16,0);
+  this.drawScatter=scatter(this);
   this.weather(L);this.resize();this.frames=0;this.shake=this.kick=this.light=0;this.stormAt=L===2?2.4:9;
  }
  weather(L){
@@ -248,8 +260,11 @@ export class View{
    const ball=w.spit[i];s.visible=a.visible=!!ball;
    if(ball){a.position.set(ball.x,ball.y,ball.z);s.position.copy(a.position)}
   }
+  this.drawScatter(w);
   this.ember.visible=!!w.spark;
-  if(w.spark){this.ember.position.set(w.spark.x,1,w.spark.z);this.ember.material.opacity=Math.min(1.6,w.spark.time*2);u.flash.value+=w.spark.time*.16}
+  if(w.spark)u.flareLight.value.set(w.spark.x,1.09,w.spark.z,Math.min(1,w.spark.time*1.92)*(.91+.09*Math.cos(t*43)));
+  else u.flareLight.value.w=0;
+  if(w.spark){this.ember.position.set(w.spark.x,1,w.spark.z);this.ember.material.opacity=Math.min(1.6,w.spark.time*2)}
   for(let o of this.markers){
    let a=o.item,lit=a.type==="candle"&&w.items.indexOf(a)<w.index;
    o.model.visible=!a.upgraded&&!cinematic&&!a.taken&&(!a.label||lit||w.items.indexOf(a)>=w.index);
@@ -260,20 +275,28 @@ export class View{
   this.glass.visible=!!w.bottle;
   if(w.bottle){
    let b=w.bottle,f=b.t/.72;
-   this.glass.position.set(b.x+(b.end.x-b.x)*f,p.height*(1-f)+6*f*(1-f),b.z+(b.end.z-b.z)*f);
-   this.glass.rotation.x=t*14
+   const arc=1-f,x=b.x+Math.sin(b.yaw)*.56-Math.cos(b.yaw)*.217,z=b.z+Math.cos(b.yaw)*.56+Math.sin(b.yaw)*.217;
+   this.glass.position.set(x*arc+b.end.x*f,(b.height-.104)*arc+.05*f+6*f*arc,z*arc+b.end.z*f);
+   this.glass.rotation.set(.34+f*12,b.yaw,-.21-f*3.6,"YXZ")
   }
+  if(w.impact)u.wash.value.set(w.impact.x,w.impact.z,w.now-w.impact.at);
+  else u.wash.value.z=9;
   for(let x of u.feet.value)x.z=0;
   w.foes.forEach((e,i)=>{
    const a=this.people.get(e)||this.person(e);
    a.visible=e.down<1&&dist(e,p)<(p.scoped?60:49);
    if(a.visible){
-    a.position.set(e.x,-.07-e.down*1.11,e.z);a.rotation.order="YXZ";
-    a.rotation.set(.05+e.down*1.18-e.hit*.73+e.wind*.54+(e.charge?.29:e.cast?-.13:0),e.face,.07*Math.sin(t*3+e.id)+e.hit*.4);
+    const fall=Math.min(1,e.down*3.8),kneel=Math.sin(fall*Math.PI);
+    const sink=Math.max(0,(e.down-.59)/.41);
+    const flop=fall*fall*(2.8-1.8*fall);
+    const sway=e.heavy?.027:e.kind==="cantor"?.123:.065;
+    a.position.set(e.x,-.055+flop*.16-kneel*.17-sink*sink*.99,e.z);a.rotation.order="YXZ";
+    a.rotation.set(.05-flop*1.59-e.hit*.77+e.wind*.54+(e.charge?.29:e.cast?-.13:0),e.face,
+      sway*Math.sin(t*3+e.id)*(1-fall)+e.hit*.4+flop*(e.id%2?.46:-.46));
     a.scale.setScalar(e.heavy?1.22:e.kind==="brine"?.94:1.04);
-    a.material.uniforms.actor.value.set(e.step,e.freeze?0:e.anger?1:.45,e.hit+(e.cast?(.54+.36*Math.sin(t*20)):0),0);
+    a.material.uniforms.actor.value.set(e.step,e.freeze?0:e.anger?1:.45,e.hit+(e.cast?(.54+.36*Math.sin(t*20)):0),fall);
     a.material.uniforms.strike.value=e.wind>0?Math.sin(3.14*e.wind/.54):0;
-    if(i<12)u.feet.value[i].set(e.x,e.z,.82)
+    if(i<12)u.feet.value[i].set(e.x-Math.sin(e.face)*flop*.71,e.z-Math.cos(e.face)*flop*.71,.82*(1-sink))
    }
   });
   if(this.frames%2===1||Math.abs((this.lastYaw||0)-p.yaw)>.012||this.scale>.87){

@@ -39,8 +39,8 @@ export class Mix{
   this.out.connect(ctx.createDynamicsCompressor()).connect(ctx.destination);
   this.noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
   const s=this.noise.getChannelData(0);for(let i=0;i<s.length;i++)s[i]=Math.random()*2-1;
-  await Promise.all(["storm","tide","dread","mvoice","lvoice","foley","crack","fm","fl","winter","creatures","kit"].map(async k=>{
-   const response=await fetch("assets/"+k+".mp3");
+  await Promise.all(["storm","tide","dread","mvoice","lvoice","foley","crack","fm","fl","winter","creatures","kit","latch","seat","brass","receiver"].map(async k=>{
+   const response=await fetch("assets/"+k+(["latch","seat","brass","receiver"].includes(k)?".wav":".mp3"));
    if(!response.ok)throw Error("Missing soundtrack");
    this.files[k]=await ctx.decodeAudioData(await response.arrayBuffer())
   }))
@@ -85,7 +85,7 @@ export class Mix{
   }
   if(pan&&ctx.createStereoPanner){let p=ctx.createStereoPanner();p.pan.value=pan;chain=chain.connect(p)}
   const t=ctx.currentTime;g.gain.setValueAtTime(0,t);
-  g.gain.linearRampToValueAtTime(volume,t+.009);g.gain.setValueAtTime(volume,t+duration/rate-.095);
+  g.gain.linearRampToValueAtTime(volume,t+Math.min(.009,duration/rate*.15));g.gain.setValueAtTime(volume,t+duration/rate-Math.min(.095,.35*duration/rate));
   g.gain.linearRampToValueAtTime(0,t+duration/rate);
   chain.connect(g).connect(this.out);a.start(t,at,duration);return a
  }
@@ -93,7 +93,7 @@ export class Mix{
  speak(id){
   this.stopLine();
   let [a,b]=bank[id],radio=id[0]==="l"&&(id[1]==="i"||+id[1]<6);
-  if(radio)this.burst(.09,2200,.085);
+  if(radio){this.burst(.09,2200,.085);this.fx("receiver")};
   this.talk=this.clip(id.length>2?"f"+id[0]:id[0]+"voice",a,b-a,radio?1.05:.95,1,0,radio)
  }
  burst(sec,freq,vol,delay=0){
@@ -107,6 +107,15 @@ export class Mix{
   if(!this.ctx||!this.on)return;
   let t=this.ctx.currentTime;
   const cue=({skitter:[0,1.46,.32],cantor:[5,3.35,.18],brine:[10,3.5,.33],diver:[15,2.95,.68],bell:[19.95,4.7,.32],steam:[25,3.25,.22],wind:[35,4.9,.47]})[name];
+  if(["seat","latch","brass","receiver"].includes(name)){
+   const sample=this.files[name];if(!sample)return;
+   const rate=({latch:.96,seat:.74,brass:1.09,receiver:1})[name]*(a===1?.88:a===4?.73:1);
+   this.clip(name,0,sample.duration,name==="receiver"?.125:name==="brass"?.106:.33,rate,name==="brass"?.36:-.13);return
+  }
+  if(name==="fallwater"){
+   const level=clamp(4/(1+dist(a,p)),.18,1),pan=clamp(Math.sin(bearing(p,a)-p.yaw),-.9,.9);
+   this.clip("foley",.96,.77,.41*level,.73,pan);this.burst(.41,376,.26*level);return
+  }
   if(name==="warn"){this.burst(.27,445,.24);return}
   if(cue){
    const close=p&&a?clamp(5/(1+dist(a,p)),.33,1):1;
@@ -134,7 +143,7 @@ export class Mix{
     this.lastRoar=t;rate=.75+Math.random()*.26;
    }
   }
-  if(name==="reload")rate=1.63;
+  if(name==="reload"){rate=1.63;level*=p.equipped===3?.2:.6}
   if(name==="step"){level*=p.low?.31:.7;rate=1.23+Math.random()*.19}
   this.clip("foley",offset,len,level,rate,pan)
  }

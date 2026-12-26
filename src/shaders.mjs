@@ -2,6 +2,11 @@
 export const common=`
 uniform float uTime, chapter, zone, flash, storm, beacon;
 uniform vec3 haze, grade, eye;
+uniform vec4 flareLight;
+float signalGlow(vec3 point){
+ vec3 q=point-flareLight.xyz;
+ return flareLight.w/(1.+dot(q,q)*.285);
+}
 uniform vec2 size;
 uniform sampler2D ground, shadeMap, clouds;
 float hash(vec2 p){
@@ -37,14 +42,34 @@ void main(){
  vec3 p=position;
  #ifdef PERFORMER
  float id=info.y;
- float motion=sin(actor.x)*actor.y;
+ float side=sign(id);
+ float wave=sin(actor.x)*actor.y;
+ float drop=actor.w;
+ float effort=1.-drop;
  if(abs(id)>.1){
   bool leg=abs(id)<1.5;
+  bool low=animal>.5;
   vec2 pivot=leg?vec2(.94,0.):vec2(1.4,.12);
-  if(animal>.5)pivot=leg?vec2(.49,-.46):vec2(.57,.29);
-  float a=(leg?-.48:.53)*sign(id)*motion;
-  if(!leg&&animal<.5)a-=.35*actor.y+strike*(1.08+.28*sign(id));
+  vec2 hinge=leg?vec2(.52,.034):vec2(1.046,.083);
+  if(low){
+   pivot=leg?vec2(.49,-.46):vec2(.57,.29);
+   hinge=leg?vec2(.27,-.448):vec2(.336,.263);
+  }
+  // Blend rotations at the knee or elbow, then follow the hip or shoulder.
+  float phase=actor.x+float(side<0.)*3.141593+(leg?0.:3.141593);
+  float lift=max(0.,cos(phase))*actor.y;
+  float bend=leg?.78*lift:-.39*lift;
+  if(!leg&&!low)bend-=.19*actor.y+.35*strike+.12*sin(uTime*2.+side);
+  bend=bend*effort+(leg?.88:-.71)*drop;
+  float weight=1.-smoothstep(hinge.x-.085,hinge.x+.048,p.y);
+  p.yz=mix(p.yz,hinge+mat2(cos(bend),sin(bend),-sin(bend),cos(bend))*(p.yz-hinge),weight);
+  float a=(leg?-.43:.48)*side*wave;
+  if(leg)a-=.39*lift;
+  else if(!low)a-=.37*actor.y+strike*(.99+.24*side);
+  else a+=.19*lift+.34*strike;
+  a=a*effort+(leg?-.43:.18*side)*drop;
   p.yz=pivot+mat2(cos(a),sin(a),-sin(a),cos(a))*(p.yz-pivot);
+  p.y+=.052*lift*effort*weight;
  }else{
   if(info.x>13.5){
    float jaw=1.-smoothstep(.05,.38,uv.y);
@@ -54,7 +79,9 @@ void main(){
   p.x+=.027*sin(actor.x)*max(0.,p.y-.82);
   p.z+=.038*sin(uTime*3.+actor.x)*max(0.,p.y-.8);
  }
- p.y+=.031*cos(actor.x*2.)*actor.y+.008*sin(uTime*3.);
+ p.y+=(.031*cos(actor.x*2.)*actor.y+.008*sin(uTime*3.))*effort;
+ if(animal>.5&&p.z<-.43)p.x+=.52*(-.43-p.z)*sin(actor.x+uTime*1.7);
+ p.y-=drop*.13*smoothstep(.5,1.3,p.y);
  #endif
  #ifdef LEAVES
  p.x+=sin(uTime*1.48+p.z*.34+p.x*.87)*(.008+.009*max(p.y,0.))*uv.y;
@@ -129,6 +156,7 @@ void main(){
     c+=vec3(.33,.037,.008)*pow(.5+.5*cos(pos.z*.67+uTime*.44),6.);
  }
  if(zone==2.||zone==8.)c+=vec3(.25,.096,.02)*max(0.,1.-abs(pos.y-1.)*.33)*smoothstep(.57,1.,sin(pos.z*1.3));
+ c+=vec3(1.,.225,.051)*signalGlow(pos)*(.28+c*1.69);
  c+=vec3(1.,.59,.28)*flash*max(0.,1.-d*.16)*.81;
  if(chapter==2.)c+=beacon*vec3(.7,.38,.13)*max(0.,1.-length(pos.xz-vec2(0.,96.))*.094);
  gl_FragColor=vec4(air(c,pos),1.);
@@ -146,6 +174,7 @@ varying vec3 pos;
 uniform sampler2D reflected;
 uniform float edge;
 uniform vec3 feet[12];
+uniform vec3 wash;
 vec2 wave(vec2 q,float t){
  vec2 cell=floor(q);float v=hash(cell);float time=fract(v*7.+t);
  vec2 p=fract(q)-.25-.5*vec2(v,fract(v*56.));
@@ -165,6 +194,14 @@ void main(){
  float t=uTime;
  vec2 ripple=wave(xz*1.3,t*1.11)+wave(xz*2.1,t*.84);
  if(zone==2.||zone==4.||zone==3.||zone==6.||zone==7.)ripple*=0.;
+ float ring=0.;
+ if(wash.z<1.3&&zone!=6.){
+  vec2 offset=xz-wash.xy;
+  float radius=length(offset);
+  float front=radius-wash.z*1.64;
+  ring=(1.-smoothstep(.01,.4,abs(front)))*(1.-wash.z/1.3);
+  ripple+=offset/max(.01,radius)*ring*.56*sin(41.*front);
+ }
  vec2 q=xz*vec2(.6,1.26);
  vec2 warp=texture2D(ground,q*.08+vec2(.024*t,.035*t)).rg-.18;
  float chop=sin(q.y*2.4+t+warp.x*7.)+sin(q.y*4.-t*1.8+q.x*1.7);
@@ -187,7 +224,9 @@ void main(){
  if(zone==2.)c+=vec3(.02,.015,.09)+vec3(.26,.05,.015)*smoothstep(.8,1.,sin(pos.x*.92+pos.z*.76))*max(0.,1.-d*.085);
  if(zone==7.||zone==4.)c+=vec3(.28,.039,.014)*pow(.5+.5*cos(pos.z*.67+uTime*.44),5.);
  c*=mix(.39,1.,shadow);
+ c+=vec3(.51,.62,.68)*ring*(.18+rock.r*.61);
  c+=length(ripple)*.27+sea*vec3(.02,.05,.06);
+ c+=vec3(1.,.18,.024)*signalGlow(pos)*(.37+wet*.8+chop*.065);
  c+=flash*vec3(1.,.63,.24)*max(0.,1.-d/4.)*.35;
  gl_FragColor=vec4(c,1.);
 }

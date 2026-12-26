@@ -10,6 +10,12 @@ Play as Mara, wearing the red hat her sister knitted. Cross ten flooded district
 
 ![Crossing the flooded high street in first person](preview/street.webp)
 
+## What changed in 4.4
+
+All five weapons now have first-person 3D models. Watch the cylinder swing out, the shotgun open and the crossbow string pull back. Fresh rounds, cases and the bolt follow the same clock as the new mechanism sounds. Flares cast light on nearby surfaces. Bodies disturb the water, and the walking, charging and falling animation now bends at the knees and elbows.
+
+The new cartridge was built in Bob, unwrapped and checked in Blender, and packed for WebGL. Short sound effects were made with jsfxr. These tools run during production. You only need a browser to play. The original ten districts, dialogue, enemy types and 4.3 saves carry forward.
+
 ## Playing
 
 Hold the phone sideways. Tap **Begin** to start the story and enable audio. **Field guide** and the pause menu offer Story assist for easier aiming and lower damage, reduced motion and an audio toggle. Dialogue is captioned. Checkpoints and preferences are saved in the current browser when local storage is available.
@@ -55,7 +61,7 @@ A new weapon is equipped when you first reach its chapter. Every weapon has a se
 
 ## How it runs
 
-An original Corentis Studio 4.3 browser game. The ten chapters run in real time using Three.js, custom WebGL shaders, a reflected view of the scene and animated creatures. The narrative cuts between illustrated close-ups, four pre-rendered LivePortrait performances with approximate mouth motion and real-time tracking shots in the playable environments. The Web Audio mix combines voiced radio calls, directional creature sounds, weather, music and a separate tension track that responds to danger. Generative tools and code were used for original art, performances, music and effects. [21 Poly Haven models](MODELS.md) were adapted for phones.
+An original Corentis Studio 4.4 browser game. The ten chapters run in real time using Three.js, custom WebGL shaders, a reflected view of the scene and animated creatures. The narrative cuts between illustrated close-ups, four pre-rendered LivePortrait performances with approximate mouth motion and real-time tracking shots in the playable environments. The Web Audio mix combines voiced radio calls, directional creature sounds, weather, music and a separate tension track that responds to danger. Generative tools and code were used for original art, performances, music and effects. [21 Poly Haven models](MODELS.md) were adapted for phones.
 
 ![A flare pistol on the Lantern Walk](preview/lantern.webp)
 
@@ -69,6 +75,6 @@ npm test
 npm run build
 ```
 
-The tests exercise navigation, supplies, checkpoint recovery, weapon unlocks, ammunition, cover, noise, special attacks and two complete simulated runs, including one that collects every letter. Commit the rebuilt `mile.js` alongside source changes for static hosting. The game loads all runtime files from the same site.
+The tests exercise navigation, supplies, checkpoint recovery, weapon unlocks, ammunition, reload interruption, impact response, cover, noise, special attacks and two complete simulated runs, including one that collects every letter. Commit the rebuilt `mile.js` alongside source changes for static hosting. The game loads all runtime files from the same site.
 
 The bundle includes [Three.js](THREE-LICENSE.txt) and the [meshoptimizer decoder](MESHOPT-LICENSE.txt) under their respective MIT licenses.
